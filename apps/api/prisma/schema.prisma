@@ -1,0 +1,484 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum Role {
+  SUPER_ADMIN
+  USER
+}
+
+enum TaskStatus {
+  BACKLOG
+  TODO
+  IN_PROGRESS
+  BLOCKED
+  READY_FOR_REVIEW
+  COMPLETED
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+  URGENT
+}
+
+enum DependencyType {
+  BLOCKS
+  BLOCKED_BY
+  DEPENDS_ON
+  RELATED_TO
+  DUPLICATES
+  FOLLOWS
+  PRECEDES
+}
+
+enum ReminderPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ReminderStatus {
+  SCHEDULED
+  TRIGGERED
+  SNOOZED
+  DISMISSED
+  CANCELLED
+}
+
+enum RecurrenceFrequency {
+  DAILY
+  WEEKLY
+  MONTHLY
+  YEARLY
+  CUSTOM
+}
+
+enum AlarmStatus {
+  ENABLED
+  DISABLED
+  RINGING
+  SNOOZED
+  DISMISSED
+  MISSED
+}
+
+enum CalendarEventType {
+  TASK
+  REMINDER
+  ALARM
+  EVENT
+  BIRTHDAY
+  ANNIVERSARY
+  MEETING
+  REVIEW
+}
+
+enum DayPlanStatus {
+  DRAFT
+  ACTIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum DayPlanItemStatus {
+  SCHEDULED
+  IN_PROGRESS
+  COMPLETED
+  PAUSED
+  SKIPPED
+  BLOCKED
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CHANGES_REQUESTED
+  REWORK
+}
+
+enum MessageSender {
+  USER
+  SYSTEM
+  AGENT
+}
+
+enum NotificationType {
+  TASK_REMINDER
+  DEADLINE_WARNING
+  ALARM
+  REVIEW_REQUEST
+  REVIEW_COMPLETED
+  TASK_ASSIGNED
+  BLOCKER_RESOLVED
+  TASK_BLOCKED
+  DAY_PLAN_ALERT
+  SYSTEM
+}
+
+model User {
+  id                 String     @id @default(uuid())
+  email              String     @unique
+  passwordHash       String
+  name               String
+  role               Role       @default(USER)
+  avatarUrl          String?
+  isActive           Boolean    @default(true)
+  workingHoursStart  String?    @default("09:00")
+  workingHoursEnd    String?    @default("18:00")
+  timezone           String     @default("UTC")
+  createdAt          DateTime   @default(now())
+  updatedAt          DateTime   @updatedAt
+
+  sessions           Session[]
+  tasksCreated       Task[]     @relation("TaskCreator")
+  tasksAssigned      Task[]     @relation("TaskAssignee")
+  reminders          Reminder[]
+  alarms             Alarm[]
+  calendarEvents     CalendarEvent[]
+  dayPlans           DayPlan[]
+  notifications      Notification[]
+  conversations      Conversation[]
+  auditLogs          AuditLog[]
+  automationRules    AutomationRule[]
+  taskActivities     TaskActivity[]
+  reviewsRequested   Review[]   @relation("ReviewRequester")
+  reviewsAssigned    Review[]   @relation("ReviewReviewer")
+
+  @@index([email])
+}
+
+model Session {
+  id               String   @id @default(uuid())
+  userId           String
+  refreshTokenHash String
+  userAgent        String?
+  ipAddress        String?
+  expiresAt        DateTime
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model PasswordResetOtp {
+  id        String   @id @default(uuid())
+  email     String
+  otpHash   String
+  attempts  Int      @default(0)
+  expiresAt DateTime
+  isUsed    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([email])
+}
+
+model Task {
+  id                       String        @id @default(uuid())
+  userId                   String
+  title                    String
+  description              String?
+  status                   TaskStatus    @default(TODO)
+  priority                 TaskPriority  @default(MEDIUM)
+  assigneeId               String?
+  projectId                String?
+  tags                     String[]      @default([])
+  labels                   String[]      @default([])
+  startDate                DateTime?
+  dueDate                  DateTime?
+  estimatedDurationMinutes Int?
+  actualDurationMinutes    Int?          @default(0)
+  isBlocked                Boolean       @default(false)
+  blockerReason            String?
+  parentTaskId             String?
+  completedAt              DateTime?
+  createdAt                DateTime      @default(now())
+  updatedAt                DateTime      @updatedAt
+
+  user                     User          @relation("TaskCreator", fields: [userId], references: [id], onDelete: Cascade)
+  assignee                 User?         @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  parentTask               Task?         @relation("TaskHierarchy", fields: [parentTaskId], references: [id], onDelete: Cascade)
+  subtasks                 Subtask[]
+  childTasks               Task[]        @relation("TaskHierarchy")
+  outgoingDependencies     TaskDependency[] @relation("SourceTask")
+  incomingDependencies     TaskDependency[] @relation("TargetTask")
+  activities               TaskActivity[]
+  dayPlanItems             DayPlanItem[]
+  reminders                Reminder[]
+  alarms                   Alarm[]
+  reviews                  Review[]
+
+  @@index([userId])
+  @@index([status])
+  @@index([priority])
+  @@index([dueDate])
+}
+
+model Subtask {
+  id          String   @id @default(uuid())
+  taskId      String
+  title       String
+  isCompleted Boolean  @default(false)
+  order       Int      @default(0)
+  dueDate     DateTime?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  task        Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+}
+
+model TaskDependency {
+  id           String         @id @default(uuid())
+  sourceTaskId String
+  targetTaskId String
+  type         DependencyType @default(BLOCKS)
+  createdAt    DateTime       @default(now())
+
+  sourceTask   Task           @relation("SourceTask", fields: [sourceTaskId], references: [id], onDelete: Cascade)
+  targetTask   Task           @relation("TargetTask", fields: [targetTaskId], references: [id], onDelete: Cascade)
+
+  @@unique([sourceTaskId, targetTaskId, type])
+  @@index([sourceTaskId])
+  @@index([targetTaskId])
+}
+
+model TaskActivity {
+  id        String   @id @default(uuid())
+  taskId    String
+  userId    String
+  action    String
+  field     String?
+  oldValue  String?
+  newValue  String?
+  createdAt DateTime @default(now())
+
+  task      Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([taskId])
+  @@index([userId])
+}
+
+model Reminder {
+  id             String              @id @default(uuid())
+  userId         String
+  title          String
+  description    String?
+  remindAt       DateTime
+  status         ReminderStatus      @default(SCHEDULED)
+  priority       ReminderPriority    @default(MEDIUM)
+  taskId         String?
+  eventId        String?
+  recurrence     RecurrenceFrequency?
+  recurrenceRule String?
+  snoozedUntil   DateTime?
+  snoozeCount    Int                 @default(0)
+  createdAt      DateTime            @default(now())
+  updatedAt      DateTime            @updatedAt
+
+  user           User                @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task           Task?               @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([remindAt])
+  @@index([status])
+}
+
+model Alarm {
+  id                    String      @id @default(uuid())
+  userId                String
+  title                 String
+  time                  String
+  daysOfWeek            Int[]       @default([])
+  isEnabled             Boolean     @default(true)
+  status                AlarmStatus @default(ENABLED)
+  soundName             String?
+  vibrate               Boolean     @default(true)
+  snoozeDurationMinutes Int         @default(5)
+  snoozeCount           Int         @default(0)
+  autoStopMinutes       Int         @default(10)
+  taskId                String?
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  user                  User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  task                  Task?       @relation(fields: [taskId], references: [id], onDelete: SetNull)
+
+  @@index([userId])
+  @@index([isEnabled])
+}
+
+model CalendarEvent {
+  id          String            @id @default(uuid())
+  userId      String
+  title       String
+  description String?
+  type        CalendarEventType @default(EVENT)
+  start       DateTime
+  end         DateTime?
+  allDay      Boolean           @default(false)
+  referenceId String?
+  color       String?
+  metadata    Json?
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([start])
+  @@index([end])
+}
+
+model DayPlan {
+  id                    String        @id @default(uuid())
+  userId                String
+  date                  String
+  status                DayPlanStatus @default(DRAFT)
+  targetWorkingHours    Float         @default(8.0)
+  totalPlannedMinutes   Int           @default(0)
+  totalCompletedMinutes Int           @default(0)
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+
+  user                  User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  items                 DayPlanItem[]
+
+  @@unique([userId, date])
+  @@index([userId])
+  @@index([date])
+}
+
+model DayPlanItem {
+  id               String            @id @default(uuid())
+  planId           String
+  taskId           String
+  order            Int               @default(0)
+  startTime        DateTime?
+  endTime          DateTime?
+  estimatedMinutes Int               @default(30)
+  actualMinutes    Int?              @default(0)
+  status           DayPlanItemStatus @default(SCHEDULED)
+  notes            String?
+
+  plan             DayPlan           @relation(fields: [planId], references: [id], onDelete: Cascade)
+  task             Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([planId])
+  @@index([taskId])
+}
+
+model Review {
+  id          String       @id @default(uuid())
+  taskId      String
+  requesterId String
+  reviewerId  String?
+  status      ReviewStatus @default(PENDING)
+  feedback    String?
+  checklist   Json?
+  submittedAt DateTime     @default(now())
+  reviewedAt  DateTime?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  task        Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  requester   User         @relation("ReviewRequester", fields: [requesterId], references: [id], onDelete: Cascade)
+  reviewer    User?        @relation("ReviewReviewer", fields: [reviewerId], references: [id], onDelete: SetNull)
+
+  @@index([taskId])
+  @@index([requesterId])
+  @@index([reviewerId])
+  @@index([status])
+}
+
+model Notification {
+  id        String           @id @default(uuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  data      Json?
+  isRead    Boolean          @default(false)
+  readAt    DateTime?
+  createdAt DateTime         @default(now())
+
+  user      User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([isRead])
+}
+
+model Conversation {
+  id               String        @id @default(uuid())
+  userId           String
+  title            String        @default("New Conversation")
+  contextTaskId    String?
+  contextProjectId String?
+  lastMessageAt    DateTime      @default(now())
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+
+  user             User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  messages         ChatMessage[]
+
+  @@index([userId])
+}
+
+model ChatMessage {
+  id             String        @id @default(uuid())
+  conversationId String
+  sender         MessageSender
+  content        String
+  actionCard     Json?
+  createdAt      DateTime      @default(now())
+
+  conversation   Conversation  @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  userId        String
+  action        String
+  resource      String
+  resourceId    String?
+  previousState Json?
+  newState      Json?
+  ipAddress     String?
+  userAgent     String?
+  createdAt     DateTime @default(now())
+
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([resource])
+}
+
+model AutomationRule {
+  id           String   @id @default(uuid())
+  userId       String
+  name         String
+  trigger      String
+  conditions   Json
+  action       String
+  actionParams Json
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
