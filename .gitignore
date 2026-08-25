@@ -59,3 +59,7 @@ web-build/
 # Prisma SQLite local dev fallback if used
 *.db
 *.db-journal
+
+# Internal documentation and specs
+*.md
+!README.md
