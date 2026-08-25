@@ -41,6 +41,9 @@ async function bootstrap() {
   app.useGlobalFilters(new GlobalHttpExceptionFilter());
   app.useGlobalInterceptors(new LoggingInterceptor(), new TransformInterceptor());
 
+  // Enable Graceful Shutdown Hooks
+  app.enableShutdownHooks();
+
   // Global Route Prefix
   app.setGlobalPrefix('api/v1');
 

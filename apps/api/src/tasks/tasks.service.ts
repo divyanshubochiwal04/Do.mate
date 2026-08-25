@@ -135,6 +135,10 @@ export class TasksService {
 
     if (isCompleting) {
       await this.dependenciesService.handleTaskCompletion(id);
+      await this.prisma.dayPlanItem.updateMany({
+        where: { taskId: id, status: { not: TaskStatus.COMPLETED as any } },
+        data: { status: TaskStatus.COMPLETED as any },
+      });
     }
 
     if (this.realtime) {

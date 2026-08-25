@@ -32,9 +32,30 @@ export class GlobalHttpExceptionFilter implements ExceptionFilter {
         message = (resObj['message'] as string | string[]) || exception.message;
         errorName = (resObj['error'] as string) || exception.name;
       }
+    } else if (typeof exception === 'object' && exception !== null && 'code' in exception) {
+      const prismaError = exception as { code: string; message: string };
+      this.logger.warn(`Prisma error ${prismaError.code}: ${prismaError.message}`);
+
+      if (prismaError.code === 'P2025') {
+        status = HttpStatus.NOT_FOUND;
+        errorName = 'NotFound';
+        message = 'Requested resource not found or already deleted';
+      } else if (prismaError.code === 'P2002') {
+        status = HttpStatus.CONFLICT;
+        errorName = 'Conflict';
+        message = 'A resource with this unique constraint already exists';
+      } else if (prismaError.code === 'P2003') {
+        status = HttpStatus.BAD_REQUEST;
+        errorName = 'BadRequest';
+        message = 'Invalid relation reference constraint';
+      } else {
+        status = HttpStatus.INTERNAL_SERVER_ERROR;
+        errorName = 'DatabaseError';
+        message = 'A database operation could not be completed';
+      }
     } else if (exception instanceof Error) {
       this.logger.error(`Unhandled Exception: ${exception.message}`, exception.stack);
-      message = exception.message;
+      message = process.env.NODE_ENV === 'production' ? 'Internal server error occurred' : exception.message;
     }
 
     const errorResponse: ApiErrorResponse = {

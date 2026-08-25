@@ -20,6 +20,9 @@ describe('TasksService Tests', () => {
       taskActivity: {
         create: vi.fn().mockResolvedValue({}),
       },
+      dayPlanItem: {
+        updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      },
     };
     mockDependenciesService = {
       handleTaskCompletion: vi.fn(),

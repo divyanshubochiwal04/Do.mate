@@ -63,3 +63,7 @@ web-build/
 # Internal documentation and specs
 *.md
 !README.md
+!infrastructure/docs/*.md
+
+# Scratch verification scripts
+scratch/

@@ -59,9 +59,11 @@ class ApiClient {
   }
 
   async delete<T>(path: string): Promise<T> {
+    const headers = { ...(this.getHeaders() as Record<string, string>) };
+    delete headers['Content-Type'];
     const res = await fetch(`${API_BASE_URL}${path}`, {
       method: 'DELETE',
-      headers: this.getHeaders(),
+      headers,
     });
 
     return this.handleResponse<T>(res);

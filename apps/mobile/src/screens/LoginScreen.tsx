@@ -19,63 +19,67 @@ export const LoginScreen: React.FC = () => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
 
-  const { login } = useAuthStore();
+  const { login, isLoading } = useAuthStore();
 
   const handleLogin = async () => {
-    if (!email.trim() || !password.trim()) {
-      setErrorMsg('Please enter your email and password.');
+    setErrorMsg(null);
+
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setErrorMsg('Please enter your email address.');
       return;
     }
-    setErrorMsg(null);
-    setIsLoading(true);
+    if (!password) {
+      setErrorMsg('Please enter your password.');
+      return;
+    }
+
     try {
-      await login(email.trim(), password);
+      await login(trimmedEmail, password);
     } catch (err: any) {
-      setErrorMsg(err?.message || 'Login failed. Check your credentials and server connection.');
-    } finally {
-      setIsLoading(false);
+      setErrorMsg(err.message || 'Invalid credentials. Please try again.');
     }
   };
+
+  const displayError = errorMsg;
 
   return (
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView
-        style={styles.kav}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+        style={styles.kav}
       >
         <ScrollView
           contentContainerStyle={styles.scroll}
           keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
         >
-          {/* Brand */}
+          {/* Brand Mark */}
           <View style={styles.brand}>
             <View style={styles.logoBox}>
-              <Sparkles size={28} color={theme.colors.accentLight} />
+              <Sparkles size={32} color={theme.colors.signature} />
             </View>
             <Text style={styles.appName}>Do.mate</Text>
-            <Text style={styles.tagline}>Conversational Task OS</Text>
+            <Text style={styles.tagline}>Autonomous Personal Operating System</Text>
           </View>
 
-          {/* Card */}
+          {/* Login Card */}
           <View style={styles.card}>
-            <Text style={styles.cardTitle}>Sign In</Text>
+            <Text style={styles.cardTitle}>Welcome Back</Text>
             <Text style={styles.cardSubtitle}>
-              Enter your credentials to continue
+              Sign in with your workspace credentials
             </Text>
 
             {/* Email */}
             <View style={styles.fieldWrapper}>
-              <Text style={styles.label}>Email</Text>
+              <Text style={styles.label}>Work Email</Text>
               <View style={styles.inputRow}>
                 <Mail size={15} color={theme.colors.textMuted} style={styles.inputIcon} />
                 <TextInput
                   style={styles.input}
                   value={email}
                   onChangeText={setEmail}
-                  placeholder="admin@domate.app"
+                  placeholder="name@example.com"
                   placeholderTextColor={theme.colors.textMuted}
                   keyboardType="email-address"
                   autoCapitalize="none"
@@ -103,10 +107,10 @@ export const LoginScreen: React.FC = () => {
             </View>
 
             {/* Error */}
-            {errorMsg ? (
+            {displayError ? (
               <View style={styles.errorBox}>
                 <AlertCircle size={13} color={theme.colors.danger} />
-                <Text style={styles.errorText}>{errorMsg}</Text>
+                <Text style={styles.errorText}>{displayError}</Text>
               </View>
             ) : null}
 
@@ -126,7 +130,7 @@ export const LoginScreen: React.FC = () => {
           </View>
 
           <Text style={styles.footer}>
-            Zero Paid AI Dependency · Deterministic NLP
+            Zero-Cost NLP &bull; Offline Deterministic Execution
           </Text>
         </ScrollView>
       </KeyboardAvoidingView>
@@ -150,18 +154,19 @@ const styles = StyleSheet.create({
   },
   brand: {
     alignItems: 'center',
-    marginBottom: 36,
+    marginBottom: 32,
   },
   logoBox: {
     width: 64,
     height: 64,
-    borderRadius: 18,
-    backgroundColor: theme.colors.accentGlow,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.brandSignatureSurface,
     borderWidth: 1,
-    borderColor: 'rgba(99, 102, 241, 0.3)',
+    borderColor: theme.colors.borderSignature,
     alignItems: 'center',
     justifyContent: 'center',
-    marginBottom: 16,
+    marginBottom: 14,
+    ...theme.shadows.subtle,
   },
   appName: {
     fontSize: 28,
@@ -171,16 +176,18 @@ const styles = StyleSheet.create({
   },
   tagline: {
     fontSize: 13,
-    color: theme.colors.textMuted,
+    color: theme.colors.textSecondary,
     marginTop: 4,
+    fontWeight: '500',
   },
   card: {
     backgroundColor: theme.colors.surface,
-    borderRadius: theme.radius.lg,
+    borderRadius: theme.radius.xl,
     borderWidth: 1,
     borderColor: theme.colors.border,
     padding: 24,
     marginBottom: 24,
+    ...theme.shadows.card,
   },
   cardTitle: {
     fontSize: 20,
@@ -191,8 +198,8 @@ const styles = StyleSheet.create({
   },
   cardSubtitle: {
     fontSize: 13,
-    color: theme.colors.textMuted,
-    marginBottom: 24,
+    color: theme.colors.textSecondary,
+    marginBottom: 20,
   },
   fieldWrapper: {
     marginBottom: 16,
@@ -202,17 +209,16 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.textSecondary,
     marginBottom: 6,
-    letterSpacing: 0.2,
   },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderLight,
     borderRadius: theme.radius.md,
     paddingHorizontal: 12,
-    height: 44,
+    height: 46,
   },
   inputIcon: {
     marginRight: 8,
@@ -241,17 +247,13 @@ const styles = StyleSheet.create({
     lineHeight: 17,
   },
   loginBtn: {
-    backgroundColor: theme.colors.accent,
+    backgroundColor: theme.colors.signature,
     borderRadius: theme.radius.md,
-    height: 46,
+    height: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginTop: 4,
-    shadowColor: theme.colors.accent,
-    shadowOpacity: 0.35,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 4 },
-    elevation: 6,
+    ...theme.shadows.subtle,
   },
   loginBtnDisabled: {
     opacity: 0.6,
@@ -260,7 +262,6 @@ const styles = StyleSheet.create({
     color: '#ffffff',
     fontSize: 15,
     fontWeight: '700',
-    letterSpacing: 0.2,
   },
   footer: {
     textAlign: 'center',

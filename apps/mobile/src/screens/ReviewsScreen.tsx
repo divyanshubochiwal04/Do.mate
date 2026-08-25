@@ -32,18 +32,18 @@ export const ReviewsScreen: React.FC = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleRow}>
-            <ShieldAlert size={18} color={theme.colors.accentLight} />
-            <Text style={styles.title}>AI Decision Reviews</Text>
+            <ShieldAlert size={20} color={theme.colors.signature} />
+            <Text style={styles.title}>Decision Verification</Text>
           </View>
           <Text style={styles.subtitle}>
-            Human-in-the-loop verification of autonomous schedule shifts & replans.
+            Human-in-the-loop review for autonomous adjustments and schedule shifts.
           </Text>
         </View>
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="small" color={theme.colors.accentLight} />
-            <Text style={styles.loadingText}>Checking pending review items...</Text>
+            <ActivityIndicator size="small" color={theme.colors.signature} />
+            <Text style={styles.loadingText}>Checking pending reviews...</Text>
           </View>
         ) : (
           <FlatList
@@ -53,11 +53,11 @@ export const ReviewsScreen: React.FC = () => {
             ListEmptyComponent={
               <View style={styles.center}>
                 <View style={styles.emptyIconCircle}>
-                  <Sparkles size={32} color={theme.colors.success} />
+                  <Sparkles size={32} color={theme.colors.signature} />
                 </View>
                 <Text style={styles.emptyTitle}>Queue is Clean</Text>
                 <Text style={styles.emptySub}>
-                  No autonomous changes currently require human approval.
+                  No autonomous changes currently require human verification.
                 </Text>
               </View>
             }
@@ -68,7 +68,7 @@ export const ReviewsScreen: React.FC = () => {
                     <Text style={styles.tagText}>{item.actionType || 'SCHEDULE_UPDATE'}</Text>
                   </View>
                   <View style={styles.timeTag}>
-                    <Clock size={10} color={theme.colors.textMuted} />
+                    <Clock size={11} color={theme.colors.textSecondary} />
                     <Text style={styles.timeText}>
                       {new Date(item.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
                     </Text>
@@ -80,7 +80,9 @@ export const ReviewsScreen: React.FC = () => {
                 <View style={styles.actionsRow}>
                   <TouchableOpacity
                     onPress={() => verdictMutation.mutate({ id: item.id, verdict: 'REJECTED' })}
+                    disabled={verdictMutation.isPending}
                     style={styles.rejectBtn}
+                    activeOpacity={0.75}
                   >
                     <X size={14} color={theme.colors.danger} />
                     <Text style={styles.rejectText}>Reject</Text>
@@ -88,7 +90,9 @@ export const ReviewsScreen: React.FC = () => {
 
                   <TouchableOpacity
                     onPress={() => verdictMutation.mutate({ id: item.id, verdict: 'APPROVED' })}
+                    disabled={verdictMutation.isPending}
                     style={styles.approveBtn}
+                    activeOpacity={0.85}
                   >
                     <Check size={14} color="#ffffff" />
                     <Text style={styles.approveText}>Approve</Text>
@@ -111,24 +115,32 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    ...theme.shadows.subtle,
   },
   headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { ...theme.typography.title, color: theme.colors.textPrimary },
-  subtitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 4 },
+  subtitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 4, lineHeight: 18 },
   list: { padding: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 8 },
   emptyIconCircle: {
-    width: 60,
-    height: 60,
-    borderRadius: 20,
-    backgroundColor: theme.colors.successSurface,
+    width: 64,
+    height: 64,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.brandSignatureSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   emptyTitle: { ...theme.typography.title, color: theme.colors.textPrimary },
-  emptySub: { ...theme.typography.caption, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 4, maxWidth: 260 },
+  emptySub: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    maxWidth: 270,
+    lineHeight: 18,
+  },
   card: {
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
@@ -136,18 +148,21 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: 14,
     marginBottom: 12,
+    ...theme.shadows.subtle,
   },
   cardTop: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   tag: {
-    backgroundColor: theme.colors.surfaceHighlight,
+    backgroundColor: theme.colors.brandSignatureSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSignature,
     paddingHorizontal: 8,
     paddingVertical: 3,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.xs,
   },
-  tagText: { ...theme.typography.mono, color: theme.colors.accentLight },
+  tagText: { ...theme.typography.mono, color: theme.colors.signature, fontSize: 10 },
   timeTag: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  timeText: { ...theme.typography.caption, color: theme.colors.textMuted },
-  reasonText: { ...theme.typography.body, color: theme.colors.textPrimary, marginTop: 10 },
+  timeText: { ...theme.typography.caption, color: theme.colors.textSecondary },
+  reasonText: { ...theme.typography.body, color: theme.colors.textPrimary, marginTop: 10, lineHeight: 20 },
   actionsRow: { flexDirection: 'row', gap: 10, marginTop: 14 },
   rejectBtn: {
     flex: 1,
@@ -155,7 +170,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
+    paddingVertical: 10,
     backgroundColor: theme.colors.dangerSurface,
     borderWidth: 1,
     borderColor: theme.colors.dangerBorder,
@@ -168,8 +183,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: 6,
-    paddingVertical: 9,
-    backgroundColor: theme.colors.accent,
+    paddingVertical: 10,
+    backgroundColor: theme.colors.signature,
     borderRadius: theme.radius.sm,
   },
   approveText: { ...theme.typography.caption, color: '#ffffff', fontWeight: '700' },

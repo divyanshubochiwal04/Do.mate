@@ -1,10 +1,12 @@
 import { Injectable, NotFoundException, Logger } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { TasksService } from '../tasks/tasks.service';
+import { DependenciesService } from '../tasks/dependencies.service';
 import { DayPlansService } from '../day-plans/day-plans.service';
 import { RemindersService } from '../reminders/reminders.service';
 import { AlarmsService } from '../alarms/alarms.service';
 import { ReportsService } from '../reports/reports.service';
+import { TaskCommandResolverService } from './task-command-resolver.service';
 import { defaultNlpEngine } from '@domate/nlp';
 import {
   CoreIntent,
@@ -15,6 +17,7 @@ import {
   TaskPriority,
   ReminderPriority,
   ReportTimeframe,
+  DependencyType,
 } from '@domate/types';
 import { SendChatMessageDto, CreateConversationDto } from '@domate/contracts';
 
@@ -25,10 +28,12 @@ export class ChatService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tasksService: TasksService,
+    private readonly dependenciesService: DependenciesService,
     private readonly dayPlansService: DayPlansService,
     private readonly remindersService: RemindersService,
     private readonly alarmsService: AlarmsService,
-    private readonly reportsService: ReportsService
+    private readonly reportsService: ReportsService,
+    private readonly taskResolver: TaskCommandResolverService
   ) {}
 
   async createConversation(userId: string, dto: CreateConversationDto) {
@@ -93,7 +98,11 @@ export class ChatService {
     this.logger.log(`NLP Parsed Intent: ${parseResult.intent} (Confidence: ${parseResult.confidence})`);
 
     // 3. Route to domain and build Agent response
-    const { responseText, actionCard } = await this.routeCommand(userId, parseResult);
+    const { responseText, actionCard } = await this.routeCommand(
+      userId,
+      parseResult,
+      conversation.contextTaskId
+    );
 
     // 4. Save agent message
     const agentMessage = await this.prisma.chatMessage.create({
@@ -119,7 +128,8 @@ export class ChatService {
 
   private async routeCommand(
     userId: string,
-    parseResult: ReturnType<typeof defaultNlpEngine.parse>
+    parseResult: ReturnType<typeof defaultNlpEngine.parse>,
+    contextTaskId?: string | null
   ): Promise<{ responseText: string; actionCard?: ActionCardPayload }> {
     const { intent, entities, isAmbiguous, clarificationPrompt } = parseResult;
 
@@ -139,7 +149,37 @@ export class ChatService {
       };
     }
 
+    // Multi-Action sequential execution
+    const subActions = parseResult.subActions;
+    if (subActions && subActions.length >= 2) {
+      const responses: string[] = [];
+      let finalCard: ActionCardPayload | undefined;
+
+      for (const sa of subActions) {
+        const subParseResult = {
+          ...parseResult,
+          intent: sa.intent,
+          confidence: sa.confidence,
+          entities: sa.entities,
+          isAmbiguous: false,
+          clarificationPrompt: undefined,
+          subActions: undefined,
+        };
+        const subRes = await this.routeCommand(userId, subParseResult, contextTaskId);
+        responses.push(subRes.responseText);
+        if (subRes.actionCard) {
+          finalCard = subRes.actionCard;
+        }
+      }
+
+      return {
+        responseText: responses.join('\n\n'),
+        actionCard: finalCard,
+      };
+    }
+
     switch (intent) {
+      // 1. Task Creation
       case CoreIntent.CREATE_TASK: {
         const task = await this.tasksService.create(userId, {
           title: entities.taskTitle || 'New Task',
@@ -151,8 +191,9 @@ export class ChatService {
           labels: [],
         });
 
+        const dueFormatted = task.dueDate ? ` (Due: ${new Date(task.dueDate).toLocaleDateString()})` : '';
         return {
-          responseText: `Task created: "${task.title}". Priority: ${task.priority}${task.dueDate ? ` (Due: ${new Date(task.dueDate).toLocaleDateString()})` : ''}.`,
+          responseText: `Task created: "${task.title}". Priority: ${task.priority}${dueFormatted}.`,
           actionCard: {
             type: ActionCardType.TASK_CREATED,
             title: task.title,
@@ -165,6 +206,208 @@ export class ChatService {
         };
       }
 
+      // 2. Task Completion (Mutates Existing Task)
+      case CoreIntent.COMPLETE_TASK: {
+        const resolution = await this.taskResolver.resolveTask(userId, {
+          taskTitle: entities.taskTitle,
+          dueDate: entities.dueDate,
+          contextTaskId,
+        });
+
+        if (resolution.status === 'EXACT_MATCH' || resolution.status === 'SINGLE_ACTIVE_MATCH') {
+          const matchedTask = resolution.match!;
+          const updated = await this.tasksService.update(userId, matchedTask.id, {
+            status: TaskStatus.COMPLETED,
+          });
+
+          return {
+            responseText: `Task "${updated.title}" has been marked as complete! 🎉`,
+            actionCard: {
+              type: ActionCardType.TASK_UPDATED,
+              title: `Completed: ${updated.title}`,
+              data: updated as any,
+              quickActions: [
+                { label: 'View Tasks', action: 'view_tasks' },
+                { label: 'Re-plan Day', action: 'replan_day' },
+              ],
+            },
+          };
+        }
+
+        if (resolution.status === 'AMBIGUOUS') {
+          return {
+            responseText: 'I found multiple matching tasks. Which one would you like to mark as complete?',
+            actionCard: {
+              type: ActionCardType.CLARIFICATION_PROMPT,
+              title: 'Select Task to Complete',
+              data: { candidates: resolution.candidates },
+              quickActions: resolution.candidates.map((c) => ({
+                label: `Done: ${c.title.slice(0, 20)}`,
+                action: 'complete_task',
+                payload: { taskId: c.id },
+              })),
+            },
+          };
+        }
+
+        return {
+          responseText: `Could not find an active task matching "${entities.taskTitle || 'your request'}". Would you like to view your tasks?`,
+          actionCard: {
+            type: ActionCardType.CLARIFICATION_PROMPT,
+            title: 'Task Not Found',
+            data: {},
+            quickActions: [{ label: 'View Tasks', action: 'view_tasks' }],
+          },
+        };
+      }
+
+      // 3. Set Priority (Mutates Existing Task)
+      case CoreIntent.SET_PRIORITY: {
+        const resolution = await this.taskResolver.resolveTask(userId, {
+          taskTitle: entities.taskTitle,
+          dueDate: entities.dueDate,
+          contextTaskId,
+        });
+
+        const targetPriority = (entities.priority as TaskPriority) || TaskPriority.HIGH;
+
+        if (resolution.status === 'EXACT_MATCH' || resolution.status === 'SINGLE_ACTIVE_MATCH') {
+          const matchedTask = resolution.match!;
+          const updated = await this.tasksService.update(userId, matchedTask.id, {
+            priority: targetPriority,
+          });
+
+          return {
+            responseText: `Priority for "${updated.title}" updated to ${updated.priority}.`,
+            actionCard: {
+              type: ActionCardType.TASK_UPDATED,
+              title: `${updated.title} (${updated.priority})`,
+              data: updated as any,
+              quickActions: [
+                { label: 'View Task', action: 'view_task', payload: { taskId: updated.id } },
+              ],
+            },
+          };
+        }
+
+        if (resolution.status === 'AMBIGUOUS') {
+          return {
+            responseText: `I found multiple matching tasks. Which one should be set to ${targetPriority} priority?`,
+            actionCard: {
+              type: ActionCardType.CLARIFICATION_PROMPT,
+              title: 'Select Task',
+              data: { candidates: resolution.candidates },
+              quickActions: resolution.candidates.map((c) => ({
+                label: `${c.title.slice(0, 20)}`,
+                action: 'set_priority',
+                payload: { taskId: c.id, priority: targetPriority },
+              })),
+            },
+          };
+        }
+
+        return {
+          responseText: `Could not find an active task to set priority. Would you like to view your tasks?`,
+          actionCard: {
+            type: ActionCardType.CLARIFICATION_PROMPT,
+            title: 'Task Not Found',
+            data: {},
+            quickActions: [{ label: 'View Tasks', action: 'view_tasks' }],
+          },
+        };
+      }
+
+      // 4. Update Task / Reschedule
+      case CoreIntent.UPDATE_TASK:
+      case CoreIntent.SET_DEADLINE: {
+        const resolution = await this.taskResolver.resolveTask(userId, {
+          taskTitle: entities.taskTitle,
+          dueDate: entities.dueDate,
+          contextTaskId,
+        });
+
+        if (resolution.status === 'EXACT_MATCH' || resolution.status === 'SINGLE_ACTIVE_MATCH') {
+          const matchedTask = resolution.match!;
+          const updateDto: Record<string, any> = {};
+          if (entities.dueDate) updateDto.dueDate = entities.dueDate;
+          if (entities.durationMinutes) updateDto.estimatedDurationMinutes = entities.durationMinutes;
+
+          const updated = await this.tasksService.update(userId, matchedTask.id, updateDto);
+          const dueFormatted = updated.dueDate ? ` (Due: ${new Date(updated.dueDate).toLocaleDateString()})` : '';
+
+          return {
+            responseText: `Task "${updated.title}" has been updated${dueFormatted}.`,
+            actionCard: {
+              type: ActionCardType.TASK_UPDATED,
+              title: updated.title,
+              data: updated as any,
+              quickActions: [
+                { label: 'View Task', action: 'view_task', payload: { taskId: updated.id } },
+              ],
+            },
+          };
+        }
+
+        if (resolution.status === 'AMBIGUOUS') {
+          return {
+            responseText: 'I found multiple matching tasks to update. Which task did you mean?',
+            actionCard: {
+              type: ActionCardType.CLARIFICATION_PROMPT,
+              title: 'Select Task to Update',
+              data: { candidates: resolution.candidates },
+              quickActions: resolution.candidates.map((c) => ({
+                label: `${c.title.slice(0, 20)}`,
+                action: 'view_task',
+                payload: { taskId: c.id },
+              })),
+            },
+          };
+        }
+
+        return {
+          responseText: `Could not find an active task to update. Would you like to view your tasks?`,
+          actionCard: {
+            type: ActionCardType.CLARIFICATION_PROMPT,
+            title: 'Task Not Found',
+            data: {},
+            quickActions: [{ label: 'View Tasks', action: 'view_tasks' }],
+          },
+        };
+      }
+
+      // 5. Create Dependency
+      case CoreIntent.CREATE_DEPENDENCY: {
+        if (entities.taskTitle && entities.dependencyTargetTitle) {
+          const sourceRes = await this.taskResolver.resolveTask(userId, { taskTitle: entities.taskTitle });
+          const targetRes = await this.taskResolver.resolveTask(userId, { taskTitle: entities.dependencyTargetTitle });
+
+          const sourceTask = sourceRes.match;
+          const targetTask = targetRes.match;
+
+          if (sourceTask && targetTask) {
+            await this.dependenciesService.createDependency(userId, {
+              sourceTaskId: sourceTask.id,
+              targetTaskId: targetTask.id,
+              type: DependencyType.BLOCKS,
+            });
+
+            return {
+              responseText: `Dependency established: "${sourceTask.title}" is now blocked by "${targetTask.title}".`,
+              actionCard: {
+                type: ActionCardType.TASK_UPDATED,
+                title: 'Dependency Linked',
+                data: { source: sourceTask, target: targetTask },
+              },
+            };
+          }
+        }
+
+        return {
+          responseText: 'Could not resolve the specified tasks to establish dependency. Please check your task names.',
+        };
+      }
+
+      // 6. Day Planning
       case CoreIntent.GET_TODAY_PLAN:
       case CoreIntent.CREATE_DAY_PLAN: {
         const plan = await this.dayPlansService.getTodayPlan(userId);
@@ -182,6 +425,25 @@ export class ChatService {
         };
       }
 
+      case CoreIntent.REPLAN_DAY: {
+        const replanResult = await this.dayPlansService.replan(userId, {
+          date: new Date().toISOString().split('T')[0]!,
+          reason: 'Autonomous NLP replan request',
+        });
+        return {
+          responseText: `Day schedule has been recalculated and replanned (${replanResult?.items?.length || 0} tasks scheduled).`,
+          actionCard: {
+            type: ActionCardType.DAY_PLAN,
+            title: 'Day Replanned',
+            data: replanResult as any,
+            quickActions: [
+              { label: 'View Today Plan', action: 'get_today_plan' },
+            ],
+          },
+        };
+      }
+
+      // 7. Alarms
       case CoreIntent.CREATE_ALARM: {
         const alarm = await this.alarmsService.create(userId, {
           title: entities.taskTitle || 'Alarm',
@@ -202,6 +464,7 @@ export class ChatService {
         };
       }
 
+      // 8. Reminders
       case CoreIntent.CREATE_REMINDER: {
         const reminder = await this.remindersService.create(userId, {
           title: entities.taskTitle || 'Reminder',
@@ -219,6 +482,7 @@ export class ChatService {
         };
       }
 
+      // 9. Reports
       case CoreIntent.GET_REPORT: {
         const report = await this.reportsService.generateReport(userId, {
           timeframe: ReportTimeframe.WEEKLY,
@@ -233,6 +497,7 @@ export class ChatService {
         };
       }
 
+      // 10. Query Tasks
       case CoreIntent.GET_PENDING_TASKS:
       case CoreIntent.GET_OVERDUE_TASKS: {
         const tasks = await this.tasksService.findAll(userId, { page: 1, limit: 10 });

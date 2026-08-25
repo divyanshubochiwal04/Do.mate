@@ -26,11 +26,12 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         <TouchableOpacity
           onPress={() => onToggleComplete(task.id, isDone)}
           style={styles.titleRow}
+          activeOpacity={0.75}
         >
           {isDone ? (
             <CheckCircle2 size={18} color={theme.colors.success} />
           ) : (
-            <Circle size={18} color={isInProgress ? theme.colors.warning : theme.colors.textMuted} />
+            <Circle size={18} color={isInProgress ? theme.colors.signature : theme.colors.borderStrong} />
           )}
           <Text style={[styles.title, isDone && styles.titleDone]} numberOfLines={1}>
             {task.title}
@@ -58,7 +59,7 @@ export const TaskCard: React.FC<TaskCardProps> = ({
           </View>
           {task.estimatedDurationMinutes ? (
             <View style={styles.timeTag}>
-              <Clock size={11} color={theme.colors.textMuted} />
+              <Clock size={11} color={theme.colors.textSecondary} />
               <Text style={styles.timeText}>{task.estimatedDurationMinutes}m</Text>
             </View>
           ) : null}
@@ -66,12 +67,20 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
         <View style={styles.actions}>
           {!isDone && !isInProgress && !task.isBlocked && (
-            <TouchableOpacity onPress={() => onStartProgress(task.id)} style={styles.actionBtn}>
-              <Play size={11} color={theme.colors.accentLight} />
+            <TouchableOpacity
+              onPress={() => onStartProgress(task.id)}
+              style={styles.actionBtn}
+              activeOpacity={0.75}
+            >
+              <Play size={12} color={theme.colors.signature} />
             </TouchableOpacity>
           )}
-          <TouchableOpacity onPress={() => onDelete(task.id)} style={styles.actionBtn}>
-            <Trash2 size={11} color={theme.colors.danger} />
+          <TouchableOpacity
+            onPress={() => onDelete(task.id)}
+            style={styles.deleteActionBtn}
+            activeOpacity={0.75}
+          >
+            <Trash2 size={12} color={theme.colors.danger} />
           </TouchableOpacity>
         </View>
       </View>
@@ -81,10 +90,14 @@ export const TaskCard: React.FC<TaskCardProps> = ({
 
 function priorityPillStyle(priority: TaskPriority) {
   switch (priority) {
-    case TaskPriority.URGENT: return { backgroundColor: theme.colors.dangerSurface };
-    case TaskPriority.HIGH: return { backgroundColor: theme.colors.warningSurface };
-    case TaskPriority.MEDIUM: return { backgroundColor: theme.colors.accentGlow };
-    default: return { backgroundColor: theme.colors.surfaceHighlight };
+    case TaskPriority.URGENT:
+      return { backgroundColor: theme.colors.dangerSurface, borderColor: theme.colors.dangerBorder, borderWidth: 1 };
+    case TaskPriority.HIGH:
+      return { backgroundColor: theme.colors.warningSurface, borderColor: theme.colors.warningBorder, borderWidth: 1 };
+    case TaskPriority.MEDIUM:
+      return { backgroundColor: theme.colors.brandSignatureSurface, borderColor: theme.colors.borderSignature, borderWidth: 1 };
+    default:
+      return { backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.borderLight, borderWidth: 1 };
   }
 }
 
@@ -92,8 +105,8 @@ function priorityTextStyle(priority: TaskPriority) {
   switch (priority) {
     case TaskPriority.URGENT: return { color: theme.colors.danger };
     case TaskPriority.HIGH: return { color: theme.colors.warning };
-    case TaskPriority.MEDIUM: return { color: theme.colors.accentLight };
-    default: return { color: theme.colors.textMuted };
+    case TaskPriority.MEDIUM: return { color: theme.colors.signature };
+    default: return { color: theme.colors.textSecondary };
   }
 }
 
@@ -105,12 +118,13 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: 14,
     marginBottom: 10,
+    ...theme.shadows.subtle,
   },
-  cardDone: { backgroundColor: theme.colors.bg, opacity: 0.6 },
-  cardActive: { borderColor: theme.colors.accentLight },
+  cardDone: { backgroundColor: theme.colors.surfaceMuted, opacity: 0.65, borderColor: theme.colors.borderLight },
+  cardActive: { borderColor: theme.colors.signature, backgroundColor: '#FCFAFF' },
   cardHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   titleRow: { flexDirection: 'row', alignItems: 'center', gap: 10, flex: 1 },
-  title: { ...theme.typography.subtitle, color: theme.colors.textPrimary, flex: 1 },
+  title: { ...theme.typography.subtitle, color: theme.colors.textPrimary, flex: 1, fontWeight: '600' },
   titleDone: { textDecorationLine: 'line-through', color: theme.colors.textMuted },
   description: { ...theme.typography.body, color: theme.colors.textSecondary, marginTop: 6, fontSize: 12 },
   blockedBadge: {
@@ -122,9 +136,9 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.dangerBorder,
     paddingHorizontal: 6,
     paddingVertical: 2,
-    borderRadius: theme.radius.sm,
+    borderRadius: theme.radius.xs,
   },
-  blockedText: { ...theme.typography.mono, color: theme.colors.danger },
+  blockedText: { ...theme.typography.mono, color: theme.colors.danger, fontSize: 10 },
   meta: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -132,13 +146,26 @@ const styles = StyleSheet.create({
     marginTop: 10,
     paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    borderTopColor: theme.colors.borderLight,
   },
   pills: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  priorityPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.sm },
-  priorityText: { ...theme.typography.mono },
+  priorityPill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: theme.radius.xs },
+  priorityText: { ...theme.typography.mono, fontSize: 10, fontWeight: '700' },
   timeTag: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  timeText: { ...theme.typography.caption, color: theme.colors.textMuted },
+  timeText: { ...theme.typography.caption, color: theme.colors.textSecondary },
   actions: { flexDirection: 'row', gap: 8 },
-  actionBtn: { padding: 6, backgroundColor: theme.colors.surfaceHighlight, borderRadius: theme.radius.sm },
+  actionBtn: {
+    padding: 6,
+    backgroundColor: theme.colors.brandSignatureSurface,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSignature,
+  },
+  deleteActionBtn: {
+    padding: 6,
+    backgroundColor: theme.colors.dangerSurface,
+    borderRadius: theme.radius.sm,
+    borderWidth: 1,
+    borderColor: theme.colors.dangerBorder,
+  },
 });

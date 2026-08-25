@@ -213,13 +213,17 @@ export class DayPlansService {
   }
 
   async replan(userId: string, dto: ReplanDayDto) {
-    const plan = await this.prisma.dayPlan.findUnique({
+    let plan = await this.prisma.dayPlan.findUnique({
       where: { userId_date: { userId, date: dto.date } },
       include: { items: { include: { task: true } } },
     });
 
     if (!plan) {
-      throw new NotFoundException('No active plan found for this date to replan');
+      plan = (await this.generateAutoDayPlan(userId, dto.date)) as any;
+    }
+
+    if (!plan) {
+      throw new NotFoundException('Could not generate or replan day plan');
     }
 
     // Keep completed items, re-order pending items
@@ -306,13 +310,27 @@ export class DayPlansService {
       }
     }
 
-    const plan = await this.prisma.dayPlan.create({
-      data: {
+    const plan = await this.prisma.dayPlan.upsert({
+      where: {
+        userId_date: { userId, date },
+      },
+      update: {
+        targetWorkingHours: targetHours,
+        totalPlannedMinutes: plannedMinutes,
+      },
+      create: {
         userId,
         date,
         status: DayPlanStatus.ACTIVE,
         targetWorkingHours: targetHours,
         totalPlannedMinutes: plannedMinutes,
+      },
+    });
+
+    await this.prisma.dayPlanItem.deleteMany({
+      where: {
+        planId: plan.id,
+        status: { not: DayPlanItemStatus.COMPLETED },
       },
     });
 

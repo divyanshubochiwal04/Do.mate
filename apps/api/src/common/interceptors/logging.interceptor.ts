@@ -14,15 +14,18 @@ export class LoggingInterceptor implements NestInterceptor {
   private readonly logger = new Logger('HTTP');
 
   intercept(context: ExecutionContext, next: CallHandler): Observable<unknown> {
-    const request = context.switchToHttp().getRequest<FastifyRequest>();
+    const httpCtx = context.switchToHttp();
+    const request = httpCtx.getRequest<FastifyRequest>();
     const method = request.method;
     const url = request.url;
     const now = Date.now();
 
     return next.handle().pipe(
       tap(() => {
+        const response = httpCtx.getResponse();
+        const statusCode = response?.statusCode || 200;
         const elapsed = Date.now() - now;
-        this.logger.log(`${method} ${url} - ${elapsed}ms`);
+        this.logger.log(`${method} ${url} ${statusCode} - ${elapsed}ms`);
       })
     );
   }

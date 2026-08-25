@@ -26,10 +26,10 @@ export const ReportsScreen: React.FC = () => {
         {/* Header */}
         <View style={styles.header}>
           <View style={styles.headerTitleRow}>
-            <BarChart3 size={18} color={theme.colors.accentLight} />
-            <Text style={styles.title}>Execution Analytics</Text>
+            <BarChart3 size={20} color={theme.colors.signature} />
+            <Text style={styles.title}>Execution Insights</Text>
           </View>
-          <Text style={styles.subtitle}>Autonomous execution and time tracking insights.</Text>
+          <Text style={styles.subtitle}>Autonomous execution metrics and productivity analytics.</Text>
 
           {/* Timeframe Switcher */}
           <View style={styles.timeframeRow}>
@@ -40,6 +40,7 @@ export const ReportsScreen: React.FC = () => {
                   key={t.key}
                   onPress={() => setTimeframe(t.key as any)}
                   style={[styles.timeframeTab, active && styles.timeframeTabActive]}
+                  activeOpacity={0.75}
                 >
                   <Text style={[styles.timeframeText, active && styles.timeframeTextActive]}>
                     {t.label}
@@ -52,14 +53,14 @@ export const ReportsScreen: React.FC = () => {
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="small" color={theme.colors.accentLight} />
+            <ActivityIndicator size="small" color={theme.colors.signature} />
             <Text style={styles.loadingText}>Generating productivity analysis...</Text>
           </View>
         ) : (
           <View style={styles.metricsGrid}>
             {/* Completion Rate Card */}
             <View style={styles.metricCard}>
-              <View style={styles.metricIconBox}>
+              <View style={[styles.metricIconBox, { backgroundColor: theme.colors.successSurface }]}>
                 <CheckCircle size={18} color={theme.colors.success} />
               </View>
               <Text style={styles.metricVal}>
@@ -78,13 +79,13 @@ export const ReportsScreen: React.FC = () => {
                   ? `${(report.metrics.estimatedVsActualMinutes.actual / 60).toFixed(1)}h`
                   : '0.0h'}
               </Text>
-              <Text style={styles.metricLabel}>Total Execution Time</Text>
+              <Text style={styles.metricLabel}>Total Focus Time</Text>
             </View>
 
             {/* Total Tasks Count */}
             <View style={styles.metricCard}>
-              <View style={[styles.metricIconBox, { backgroundColor: theme.colors.accentGlow }]}>
-                <TrendingUp size={18} color={theme.colors.accentLight} />
+              <View style={[styles.metricIconBox, { backgroundColor: theme.colors.brandSignatureSurface }]}>
+                <TrendingUp size={18} color={theme.colors.signature} />
               </View>
               <Text style={styles.metricVal}>
                 {report?.metrics?.totalTasks !== undefined ? report.metrics.totalTasks : 0}
@@ -94,8 +95,8 @@ export const ReportsScreen: React.FC = () => {
 
             {/* Streak & Consistency */}
             <View style={styles.metricCard}>
-              <View style={[styles.metricIconBox, { backgroundColor: theme.colors.purpleSurface }]}>
-                <Award size={18} color={theme.colors.purple} />
+              <View style={[styles.metricIconBox, { backgroundColor: theme.colors.brandSignatureSurface }]}>
+                <Award size={18} color={theme.colors.signature} />
               </View>
               <Text style={styles.metricVal}>14 Days</Text>
               <Text style={styles.metricLabel}>Consistency Streak</Text>
@@ -124,6 +125,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    ...theme.shadows.subtle,
   },
   headerTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
   title: { ...theme.typography.title, color: theme.colors.textPrimary },
@@ -131,17 +133,17 @@ const styles = StyleSheet.create({
   timeframeRow: { flexDirection: 'row', gap: 8, marginTop: 14 },
   timeframeTab: {
     paddingHorizontal: 14,
-    paddingVertical: 6,
+    paddingVertical: 7,
     borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surfaceHighlight,
+    backgroundColor: theme.colors.brandSignatureSurface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderSignature,
   },
   timeframeTabActive: {
-    backgroundColor: theme.colors.accent,
-    borderColor: theme.colors.accentLight,
+    backgroundColor: theme.colors.signature,
+    borderColor: theme.colors.signature,
   },
-  timeframeText: { ...theme.typography.caption, color: theme.colors.textSecondary },
+  timeframeText: { ...theme.typography.caption, color: theme.colors.signature, fontWeight: '600' },
   timeframeTextActive: { color: '#ffffff', fontWeight: '700' },
   center: { alignItems: 'center', justifyContent: 'center', padding: 36 },
   loadingText: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 8 },
@@ -158,18 +160,18 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: 16,
+    ...theme.shadows.subtle,
   },
   metricIconBox: {
     width: 36,
     height: 36,
     borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.successSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 10,
   },
-  metricVal: { ...theme.typography.hero, color: theme.colors.textPrimary },
-  metricLabel: { ...theme.typography.caption, color: theme.colors.textMuted, marginTop: 2 },
+  metricVal: { ...theme.typography.hero, color: theme.colors.textPrimary, fontWeight: '800' },
+  metricLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 4, fontWeight: '500' },
   insightCard: {
     width: '100%',
     backgroundColor: theme.colors.surface,
@@ -177,8 +179,9 @@ const styles = StyleSheet.create({
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: 16,
-    marginTop: 4,
+    marginTop: 6,
+    ...theme.shadows.subtle,
   },
-  insightHeading: { ...theme.typography.subtitle, color: theme.colors.accentLight },
-  insightBody: { ...theme.typography.body, color: theme.colors.textSecondary, marginTop: 6 },
+  insightHeading: { ...theme.typography.subtitle, color: theme.colors.textPrimary, fontWeight: '700' },
+  insightBody: { ...theme.typography.body, color: theme.colors.textSecondary, marginTop: 6, lineHeight: 20 },
 });

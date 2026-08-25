@@ -71,4 +71,10 @@ export interface NlpParseResult {
   isAmbiguous: boolean;
   clarificationPrompt?: string;
   suggestedActions?: string[];
+  subActions?: Array<{
+    intent: CoreIntent;
+    confidence: number;
+    entities: ExtractedEntities;
+    rawClause: string;
+  }>;
 }

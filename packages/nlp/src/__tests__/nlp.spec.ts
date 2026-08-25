@@ -19,7 +19,7 @@ describe('Zero-Cost NLP Engine Tests', () => {
     const res1 = defaultNlpEngine.parse("What is today's plan?");
     expect(res1.intent).toBe(CoreIntent.GET_TODAY_PLAN);
 
-    const res2 = defaultNlpEngine.parse('Aaj ka plan dikha');
+    const res2 = defaultNlpEngine.parse('Aaj ka plan dikhao');
     expect(res2.intent).toBe(CoreIntent.GET_TODAY_PLAN);
   });
 
@@ -33,16 +33,75 @@ describe('Zero-Cost NLP Engine Tests', () => {
     expect(result.intent).toBe(CoreIntent.GET_PENDING_TASKS);
   });
 
-  it('detects CREATE_ALARM with time', () => {
-    const result = defaultNlpEngine.parse('Set an alarm at 07:30');
+  it('detects CREATE_ALARM with Roman Hindi time', () => {
+    const result = defaultNlpEngine.parse('subah 5 baje uthana');
     expect(result.intent).toBe(CoreIntent.CREATE_ALARM);
-    expect(result.entities.alarmTime).toBe('07:30');
+    expect(result.entities.alarmTime).toBe('05:00');
+
+    const result2 = defaultNlpEngine.parse('raat 10 baje sone ka alarm');
+    expect(result2.intent).toBe(CoreIntent.CREATE_ALARM);
+    expect(result2.entities.alarmTime).toBe('22:00');
   });
 
   it('detects dependencies correctly', () => {
     const result = defaultNlpEngine.parse('Website testing depends on Backend deployment');
     expect(result.intent).toBe(CoreIntent.CREATE_DEPENDENCY);
     expect(result.entities.dependencyTargetTitle).toBe('Backend deployment');
+  });
+
+  it('safely rejects negated commands as UNKNOWN instead of creating tasks', () => {
+    const res1 = defaultNlpEngine.parse('task create nahi karna');
+    expect(res1.intent).toBe(CoreIntent.UNKNOWN);
+    expect(res1.isAmbiguous).toBe(true);
+
+    const res2 = defaultNlpEngine.parse("don't create any task");
+    expect(res2.intent).toBe(CoreIntent.UNKNOWN);
+    expect(res2.isAmbiguous).toBe(true);
+  });
+
+  it('detects DELETE_TASK properly', () => {
+    const res1 = defaultNlpEngine.parse('task delete karna hai');
+    expect(res1.intent).toBe(CoreIntent.DELETE_TASK);
+
+    const res2 = defaultNlpEngine.parse('pehle wala task delete kar do');
+    expect(res2.intent).toBe(CoreIntent.DELETE_TASK);
+  });
+
+  // P0 Regression Test Cases
+  it('detects COMPLETE_TASK from "Mera task complete kar do" and overrides noun task', () => {
+    const result = defaultNlpEngine.parse('Mera task complete kar do');
+    expect(result.intent).toBe(CoreIntent.COMPLETE_TASK);
+  });
+
+  it('detects COMPLETE_TASK from "Mera kal ka task complete kar do"', () => {
+    const result = defaultNlpEngine.parse('Mera kal ka task complete kar do');
+    expect(result.intent).toBe(CoreIntent.COMPLETE_TASK);
+  });
+
+  it('detects COMPLETE_TASK from "Deploy backend task complete kar do"', () => {
+    const result = defaultNlpEngine.parse('Deploy backend task complete kar do');
+    expect(result.intent).toBe(CoreIntent.COMPLETE_TASK);
+  });
+
+  it('detects SET_PRIORITY from "Is task ki priority high kar do"', () => {
+    const result = defaultNlpEngine.parse('Is task ki priority high kar do');
+    expect(result.intent).toBe(CoreIntent.SET_PRIORITY);
+    expect(result.entities.priority).toBe(TaskPriority.HIGH);
+  });
+
+  it('detects UPDATE_TASK from "Kal ka task Friday par shift kar do"', () => {
+    const result = defaultNlpEngine.parse('Kal ka task Friday par shift kar do');
+    expect(result.intent).toBe(CoreIntent.UPDATE_TASK);
+  });
+
+  it('detects DELETE_TASK from "Delete my task"', () => {
+    const result = defaultNlpEngine.parse('Delete my task');
+    expect(result.intent).toBe(CoreIntent.DELETE_TASK);
+  });
+
+  it('detects CREATE_TASK from "Task create kar do deploy backend"', () => {
+    const result = defaultNlpEngine.parse('Task create kar do deploy backend');
+    expect(result.intent).toBe(CoreIntent.CREATE_TASK);
   });
 
   it('resolves multi-turn conversation context correctly', () => {

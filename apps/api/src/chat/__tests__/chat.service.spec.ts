@@ -6,10 +6,12 @@ describe('ChatService & Zero-Cost NLP Command Router Tests', () => {
   let service: ChatService;
   let mockPrisma: any;
   let mockTasksService: any;
+  let mockDependenciesService: any;
   let mockDayPlansService: any;
   let mockRemindersService: any;
   let mockAlarmsService: any;
   let mockReportsService: any;
+  let mockTaskResolver: any;
 
   beforeEach(() => {
     mockPrisma = {
@@ -29,29 +31,56 @@ describe('ChatService & Zero-Cost NLP Command Router Tests', () => {
         priority: TaskPriority.HIGH,
         status: TaskStatus.TODO,
       }),
+      update: vi.fn().mockImplementation((_userId, id, dto) =>
+        Promise.resolve({
+          id,
+          title: 'Design landing page',
+          status: dto.status || TaskStatus.TODO,
+          priority: dto.priority || TaskPriority.HIGH,
+          ...dto,
+        })
+      ),
       findAll: vi.fn().mockResolvedValue({ data: [], meta: { total: 0 } }),
+    };
+
+    mockDependenciesService = {
+      addDependency: vi.fn().mockResolvedValue({}),
     };
 
     mockDayPlansService = {
       getTodayPlan: vi.fn().mockResolvedValue({ date: '2026-08-23', items: [], totalPlannedMinutes: 0 }),
+      replanDay: vi.fn().mockResolvedValue({ date: '2026-08-23', items: [], totalPlannedMinutes: 0 }),
     };
+
     mockRemindersService = {
       create: vi.fn().mockResolvedValue({ id: 'rem-1', title: 'Meeting', remindAt: new Date() }),
     };
+
     mockAlarmsService = {
       create: vi.fn().mockResolvedValue({ id: 'alarm-1', title: 'Alarm', time: '07:30' }),
     };
+
     mockReportsService = {
       generateReport: vi.fn(),
+    };
+
+    mockTaskResolver = {
+      resolveTask: vi.fn().mockResolvedValue({
+        match: { id: 'task-1', title: 'Design landing page', status: TaskStatus.TODO, priority: TaskPriority.MEDIUM },
+        candidates: [{ id: 'task-1', title: 'Design landing page' }],
+        status: 'EXACT_MATCH',
+      }),
     };
 
     service = new ChatService(
       mockPrisma,
       mockTasksService,
+      mockDependenciesService,
       mockDayPlansService,
       mockRemindersService,
       mockAlarmsService,
-      mockReportsService
+      mockReportsService,
+      mockTaskResolver
     );
   });
 
@@ -65,6 +94,36 @@ describe('ChatService & Zero-Cost NLP Command Router Tests', () => {
     const actionCard = result.actionCard as any;
     expect(actionCard?.type).toBe(ActionCardType.TASK_CREATED);
     expect(result.content).toContain('Task created: "Design landing page"');
+  });
+
+  it('routes "Mera kal ka task complete kar do" to TasksService.update and mutates status to COMPLETED', async () => {
+    const result = await service.processMessage('user-1', {
+      conversationId: 'conv-1',
+      content: 'Mera kal ka task complete kar do',
+    });
+
+    expect(mockTasksService.create).not.toHaveBeenCalled();
+    expect(mockTasksService.update).toHaveBeenCalledWith('user-1', 'task-1', {
+      status: TaskStatus.COMPLETED,
+    });
+    const actionCard = result.actionCard as any;
+    expect(actionCard?.type).toBe(ActionCardType.TASK_UPDATED);
+    expect(result.content).toContain('marked as complete');
+  });
+
+  it('routes "Is task ki priority high kar do" to TasksService.update and updates priority', async () => {
+    const result = await service.processMessage('user-1', {
+      conversationId: 'conv-1',
+      content: 'Is task ki priority high kar do',
+    });
+
+    expect(mockTasksService.create).not.toHaveBeenCalled();
+    expect(mockTasksService.update).toHaveBeenCalledWith('user-1', 'task-1', {
+      priority: TaskPriority.HIGH,
+    });
+    const actionCard = result.actionCard as any;
+    expect(actionCard?.type).toBe(ActionCardType.TASK_UPDATED);
+    expect(result.content).toContain('Priority for "Design landing page" updated to HIGH');
   });
 
   it('routes "What is my plan for today?" to DayPlansService', async () => {

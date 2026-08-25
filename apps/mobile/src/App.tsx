@@ -32,36 +32,25 @@ function MainTabs() {
       screenOptions={{
         headerShown: false,
         tabBarShowLabel: true,
-        tabBarActiveTintColor: theme.colors.accentLight,
+        tabBarActiveTintColor: theme.colors.signature,
         tabBarInactiveTintColor: theme.colors.textMuted,
         tabBarLabelStyle: {
-          fontSize: 10,
+          fontSize: 11,
           fontWeight: '600',
           marginTop: -2,
           marginBottom: Platform.OS === 'ios' ? 0 : 4,
         },
         tabBarStyle: {
-          backgroundColor: theme.colors.bg,
+          backgroundColor: theme.colors.surface,
           borderTopColor: theme.colors.border,
           borderTopWidth: 1,
-          height: Platform.OS === 'ios' ? 88 : 62,
+          height: Platform.OS === 'ios' ? 88 : 64,
           paddingTop: 6,
           paddingBottom: Platform.OS === 'ios' ? 28 : 6,
+          ...theme.shadows.card,
         },
       }}
     >
-      <Tab.Screen
-        name="Chat"
-        component={ChatScreen}
-        options={{
-          tabBarLabel: 'Assistant',
-          tabBarIcon: ({ color, focused }) => (
-            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <MessageSquare color={focused ? theme.colors.accentLight : color} size={19} />
-            </View>
-          ),
-        }}
-      />
       <Tab.Screen
         name="Today"
         component={TodayScreen}
@@ -69,7 +58,19 @@ function MainTabs() {
           tabBarLabel: 'Today',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <Calendar color={focused ? theme.colors.accentLight : color} size={19} />
+              <Calendar color={focused ? theme.colors.signature : color} size={19} />
+            </View>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Chat"
+        component={ChatScreen}
+        options={{
+          tabBarLabel: 'Assistant',
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
+              <MessageSquare color={focused ? theme.colors.signature : color} size={19} />
             </View>
           ),
         }}
@@ -81,31 +82,7 @@ function MainTabs() {
           tabBarLabel: 'Tasks',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <CheckSquare color={focused ? theme.colors.accentLight : color} size={19} />
-            </View>
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Reviews"
-        component={ReviewsScreen}
-        options={{
-          tabBarLabel: 'Reviews',
-          tabBarIcon: ({ color, focused }) => (
-            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <ShieldAlert color={focused ? theme.colors.accentLight : color} size={19} />
-            </View>
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Reports"
-        component={ReportsScreen}
-        options={{
-          tabBarLabel: 'Analytics',
-          tabBarIcon: ({ color, focused }) => (
-            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <BarChart3 color={focused ? theme.colors.accentLight : color} size={19} />
+              <CheckSquare color={focused ? theme.colors.signature : color} size={19} />
             </View>
           ),
         }}
@@ -117,7 +94,31 @@ function MainTabs() {
           tabBarLabel: 'Alarms',
           tabBarIcon: ({ color, focused }) => (
             <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
-              <AlarmClock color={focused ? theme.colors.accentLight : color} size={19} />
+              <AlarmClock color={focused ? theme.colors.signature : color} size={19} />
+            </View>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Reviews"
+        component={ReviewsScreen}
+        options={{
+          tabBarLabel: 'Reviews',
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
+              <ShieldAlert color={focused ? theme.colors.signature : color} size={19} />
+            </View>
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Reports"
+        component={ReportsScreen}
+        options={{
+          tabBarLabel: 'Analytics',
+          tabBarIcon: ({ color, focused }) => (
+            <View style={[styles.tabIconWrapper, focused && styles.tabIconFocused]}>
+              <BarChart3 color={focused ? theme.colors.signature : color} size={19} />
             </View>
           ),
         }}
@@ -136,7 +137,7 @@ function RootNavigator() {
   if (isLoading) {
     return (
       <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.colors.accentLight} />
+        <ActivityIndicator size="large" color={theme.colors.signature} />
       </View>
     );
   }
@@ -147,7 +148,7 @@ function RootNavigator() {
 export default function App() {
   return (
     <QueryClientProvider client={queryClient}>
-      <StatusBar style="light" />
+      <StatusBar style="dark" />
       <NavigationContainer>
         <RootNavigator />
       </NavigationContainer>
@@ -163,10 +164,10 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   tabIconWrapper: {
-    padding: 3,
-    borderRadius: theme.radius.sm,
+    padding: 4,
+    borderRadius: theme.radius.md,
   },
   tabIconFocused: {
-    backgroundColor: theme.colors.accentGlow,
+    backgroundColor: theme.colors.brandSignatureSurface,
   },
 });

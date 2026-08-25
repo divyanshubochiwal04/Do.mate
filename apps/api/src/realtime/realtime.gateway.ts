@@ -27,7 +27,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
     try {
       const token = client.handshake.auth?.token || client.handshake.headers?.authorization?.split(' ')[1];
       if (!token) {
-        client.disconnect();
+        client.disconnect(true);
         return;
       }
 
@@ -39,7 +39,7 @@ export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect
       client.join(`user:${payload.sub}`);
       this.logger.log(`Socket connected: ${client.id} for user ${payload.sub}`);
     } catch {
-      client.disconnect();
+      client.disconnect(true);
     }
   }
 

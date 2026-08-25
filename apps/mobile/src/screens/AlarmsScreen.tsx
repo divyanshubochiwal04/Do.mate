@@ -11,26 +11,32 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import { AlarmClock, Bell, BellOff, Plus, X, Trash2, Check } from 'lucide-react-native';
+import { AlarmClock, Plus, Trash2, Bell, BellOff, X, Check } from 'lucide-react-native';
 import { mobileApi } from '../services/api';
-import { Alarm } from '@domate/types';
 import { theme } from '../theme';
+
+interface AlarmItem {
+  id: string;
+  title: string;
+  time: string;
+  isEnabled: boolean;
+  isStrict?: boolean;
+}
 
 export const AlarmsScreen: React.FC = () => {
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [newTime, setNewTime] = useState('07:00');
   const [newTitle, setNewTitle] = useState('');
-
   const queryClient = useQueryClient();
 
-  const { data: alarms, isLoading } = useQuery<Alarm[]>({
+  const { data: alarms, isLoading } = useQuery<AlarmItem[]>({
     queryKey: ['mobile-alarms'],
-    queryFn: () => mobileApi.get<Alarm[]>('/alarms'),
+    queryFn: () => mobileApi.get<AlarmItem[]>('/alarms'),
   });
 
   const createAlarmMutation = useMutation({
-    mutationFn: (dto: { time: string; title: string; isStrict?: boolean }) =>
-      mobileApi.post<Alarm>('/alarms', dto),
+    mutationFn: (data: { time: string; title: string; isStrict: boolean }) =>
+      mobileApi.post('/alarms', data),
     onSuccess: () => {
       setIsModalOpen(false);
       setNewTitle('');
@@ -47,13 +53,13 @@ export const AlarmsScreen: React.FC = () => {
   });
 
   const deleteAlarmMutation = useMutation({
-    mutationFn: (id: string) => mobileApi.patch(`/alarms/${id}`, { isEnabled: false }),
+    mutationFn: (id: string) => mobileApi.delete(`/alarms/${id}`),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mobile-alarms'] });
     },
   });
 
-  const timePresets = ['07:00', '08:30', '13:00', '17:30', '21:00'];
+  const timePresets = ['06:30', '07:00', '08:30', '13:00', '17:30', '22:00'];
 
   const handleCreate = () => {
     if (!newTime.trim() || createAlarmMutation.isPending) return;
@@ -71,11 +77,15 @@ export const AlarmsScreen: React.FC = () => {
         <View style={styles.header}>
           <View style={styles.headerRow}>
             <View>
-              <Text style={styles.title}>Alarms & Reminders</Text>
-              <Text style={styles.subtitle}>Strict Execution Wakeup & Focus Triggers</Text>
+              <Text style={styles.title}>Alarms & Wakeups</Text>
+              <Text style={styles.subtitle}>Strict Focus & Schedule Triggers</Text>
             </View>
-            <TouchableOpacity onPress={() => setIsModalOpen(true)} style={styles.addBtn}>
-              <Plus size={16} color="#ffffff" />
+            <TouchableOpacity
+              onPress={() => setIsModalOpen(true)}
+              style={styles.addBtn}
+              activeOpacity={0.8}
+            >
+              <Plus size={15} color={theme.colors.textInverse} />
               <Text style={styles.addBtnText}>Set Alarm</Text>
             </TouchableOpacity>
           </View>
@@ -83,7 +93,7 @@ export const AlarmsScreen: React.FC = () => {
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="small" color={theme.colors.purple} />
+            <ActivityIndicator size="small" color={theme.colors.signature} />
             <Text style={styles.loadingText}>Loading alarms...</Text>
           </View>
         ) : (
@@ -94,11 +104,11 @@ export const AlarmsScreen: React.FC = () => {
             ListEmptyComponent={
               <View style={styles.center}>
                 <View style={styles.emptyIconCircle}>
-                  <AlarmClock size={36} color={theme.colors.purple} />
+                  <AlarmClock size={36} color={theme.colors.signature} />
                 </View>
                 <Text style={styles.emptyText}>No Active Alarms</Text>
                 <Text style={styles.emptySubText}>
-                  Tap &ldquo;Set Alarm&rdquo; to create a new reminder or wakeup timer.
+                  Tap &ldquo;Set Alarm&rdquo; to create a new wake-up timer or focus alert.
                 </Text>
               </View>
             }
@@ -108,7 +118,10 @@ export const AlarmsScreen: React.FC = () => {
                 <View style={[styles.card, !isEnabled && styles.cardDisabled]}>
                   <View style={styles.cardLeft}>
                     <View style={[styles.iconBox, !isEnabled && styles.iconBoxDisabled]}>
-                      <AlarmClock size={20} color={isEnabled ? theme.colors.purple : theme.colors.textMuted} />
+                      <AlarmClock
+                        size={20}
+                        color={isEnabled ? theme.colors.signature : theme.colors.textMuted}
+                      />
                     </View>
                     <View>
                       <Text style={[styles.time, !isEnabled && styles.timeDisabled]}>{item.time}</Text>
@@ -119,10 +132,12 @@ export const AlarmsScreen: React.FC = () => {
                   <View style={styles.cardActions}>
                     <TouchableOpacity
                       onPress={() => toggleAlarmMutation.mutate({ id: item.id, isEnabled: !isEnabled })}
+                      disabled={toggleAlarmMutation.isPending}
                       style={[styles.toggleBtn, isEnabled ? styles.toggleBtnActive : styles.toggleBtnInactive]}
+                      activeOpacity={0.75}
                     >
                       {isEnabled ? (
-                        <Bell size={16} color="#ffffff" />
+                        <Bell size={16} color={theme.colors.textInverse} />
                       ) : (
                         <BellOff size={16} color={theme.colors.textMuted} />
                       )}
@@ -130,7 +145,9 @@ export const AlarmsScreen: React.FC = () => {
 
                     <TouchableOpacity
                       onPress={() => deleteAlarmMutation.mutate(item.id)}
+                      disabled={deleteAlarmMutation.isPending}
                       style={styles.deleteBtn}
+                      activeOpacity={0.75}
                     >
                       <Trash2 size={15} color={theme.colors.danger} />
                     </TouchableOpacity>
@@ -166,6 +183,7 @@ export const AlarmsScreen: React.FC = () => {
                       key={t}
                       onPress={() => setNewTime(t)}
                       style={[styles.presetChip, isSelected && styles.presetChipSelected]}
+                      activeOpacity={0.75}
                     >
                       <Text style={[styles.presetText, isSelected && styles.presetTextSelected]}>{t}</Text>
                     </TouchableOpacity>
@@ -178,30 +196,42 @@ export const AlarmsScreen: React.FC = () => {
                 style={styles.modalInput}
                 value={newTime}
                 onChangeText={setNewTime}
-                placeholder="e.g. 07:00 or 14:30"
+                placeholder="07:00"
                 placeholderTextColor={theme.colors.textMuted}
+                autoCapitalize="none"
               />
 
-              <Text style={styles.inputLabel}>Alarm Label / Reason</Text>
+              <Text style={styles.inputLabel}>Alarm Label / Title</Text>
               <TextInput
                 style={styles.modalInput}
                 value={newTitle}
                 onChangeText={setNewTitle}
-                placeholder="e.g. Morning Standup & Planning"
+                placeholder="e.g. Morning Focus Standup"
                 placeholderTextColor={theme.colors.textMuted}
               />
 
               <View style={styles.modalFooter}>
-                <TouchableOpacity onPress={() => setIsModalOpen(false)} style={styles.cancelBtn}>
+                <TouchableOpacity
+                  onPress={() => setIsModalOpen(false)}
+                  style={styles.cancelBtn}
+                  activeOpacity={0.75}
+                >
                   <Text style={styles.cancelBtnText}>Cancel</Text>
                 </TouchableOpacity>
                 <TouchableOpacity
                   onPress={handleCreate}
-                  disabled={!newTime.trim() || createAlarmMutation.isPending}
+                  disabled={createAlarmMutation.isPending}
                   style={styles.submitBtn}
+                  activeOpacity={0.85}
                 >
-                  <Check size={16} color="#ffffff" />
-                  <Text style={styles.submitBtnText}>Save Alarm</Text>
+                  {createAlarmMutation.isPending ? (
+                    <ActivityIndicator size="small" color="#ffffff" />
+                  ) : (
+                    <>
+                      <Check size={16} color="#ffffff" />
+                      <Text style={styles.submitBtnText}>Save Alarm</Text>
+                    </>
+                  )}
                 </TouchableOpacity>
               </View>
             </View>
@@ -220,6 +250,7 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.surface,
     borderBottomWidth: 1,
     borderBottomColor: theme.colors.border,
+    ...theme.shadows.subtle,
   },
   headerRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { ...theme.typography.title, color: theme.colors.textPrimary },
@@ -228,26 +259,33 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 6,
-    backgroundColor: theme.colors.purple,
+    backgroundColor: theme.colors.signature,
     paddingHorizontal: 12,
     paddingVertical: 7,
     borderRadius: theme.radius.sm,
   },
-  addBtnText: { ...theme.typography.caption, color: '#ffffff', fontWeight: '700' },
+  addBtnText: { ...theme.typography.caption, color: theme.colors.textInverse, fontWeight: '700' },
   list: { padding: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 8 },
   emptyIconCircle: {
     width: 64,
     height: 64,
-    borderRadius: 20,
-    backgroundColor: theme.colors.purpleSurface,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.brandSignatureSurface,
     alignItems: 'center',
     justifyContent: 'center',
     marginBottom: 12,
   },
   emptyText: { ...theme.typography.title, color: theme.colors.textPrimary },
-  emptySubText: { ...theme.typography.caption, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 4, maxWidth: 260 },
+  emptySubText: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    maxWidth: 280,
+    lineHeight: 18,
+  },
   card: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -258,21 +296,22 @@ const styles = StyleSheet.create({
     borderRadius: theme.radius.md,
     padding: 14,
     marginBottom: 10,
+    ...theme.shadows.subtle,
   },
-  cardDisabled: { opacity: 0.5, backgroundColor: theme.colors.bg },
+  cardDisabled: { opacity: 0.6, backgroundColor: theme.colors.surfaceMuted, borderColor: theme.colors.borderLight },
   cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   iconBox: {
     width: 40,
     height: 40,
     borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.purpleSurface,
+    backgroundColor: theme.colors.brandSignatureSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  iconBoxDisabled: { backgroundColor: theme.colors.surfaceHighlight },
-  time: { ...theme.typography.hero, color: theme.colors.textPrimary },
+  iconBoxDisabled: { backgroundColor: theme.colors.borderLight },
+  time: { ...theme.typography.hero, color: theme.colors.textPrimary, fontWeight: '700' },
   timeDisabled: { color: theme.colors.textMuted },
-  alarmTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 2 },
+  alarmTitle: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 2, fontWeight: '500' },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 10 },
   toggleBtn: {
     width: 36,
@@ -281,18 +320,20 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  toggleBtnActive: { backgroundColor: theme.colors.purple },
-  toggleBtnInactive: { backgroundColor: theme.colors.surfaceHighlight },
+  toggleBtnActive: { backgroundColor: theme.colors.signature },
+  toggleBtnInactive: { backgroundColor: theme.colors.surfaceMuted, borderWidth: 1, borderColor: theme.colors.borderLight },
   deleteBtn: {
     padding: 8,
     borderRadius: theme.radius.sm,
     backgroundColor: theme.colors.dangerSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.dangerBorder,
   },
 
   // Modal
   modalOverlay: {
     flex: 1,
-    backgroundColor: 'rgba(0,0,0,0.75)',
+    backgroundColor: 'rgba(28, 25, 23, 0.45)',
     justifyContent: 'flex-end',
   },
   modalContent: {
@@ -300,8 +341,9 @@ const styles = StyleSheet.create({
     borderTopLeftRadius: theme.radius.xl,
     borderTopRightRadius: theme.radius.xl,
     borderWidth: 1,
-    borderColor: theme.colors.borderLight,
+    borderColor: theme.colors.border,
     padding: 20,
+    ...theme.shadows.card,
   },
   modalHeader: {
     flexDirection: 'row',
@@ -310,22 +352,21 @@ const styles = StyleSheet.create({
     marginBottom: 14,
   },
   modalTitle: { ...theme.typography.title, color: theme.colors.textPrimary },
-  inputLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 12, marginBottom: 6 },
-  presetsRow: { flexDirection: 'row', gap: 8 },
+  inputLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 12, marginBottom: 6, fontWeight: '600' },
+  presetsRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   presetChip: {
-    flex: 1,
-    alignItems: 'center',
-    paddingVertical: 8,
-    backgroundColor: theme.colors.surfaceElevated,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    backgroundColor: theme.colors.brandSignatureSurface,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.borderSignature,
     borderRadius: theme.radius.sm,
   },
-  presetChipSelected: { backgroundColor: theme.colors.purple, borderColor: '#c084fc' },
-  presetText: { ...theme.typography.caption, color: theme.colors.textSecondary, fontWeight: '600' },
-  presetTextSelected: { color: '#ffffff', fontWeight: '800' },
+  presetChipSelected: { backgroundColor: theme.colors.signature, borderColor: theme.colors.signature },
+  presetText: { ...theme.typography.caption, color: theme.colors.signature, fontWeight: '600' },
+  presetTextSelected: { color: theme.colors.textInverse, fontWeight: '700' },
   modalInput: {
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: theme.colors.surfaceMuted,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
@@ -334,13 +375,13 @@ const styles = StyleSheet.create({
     color: theme.colors.textPrimary,
     fontSize: 14,
   },
-  modalFooter: { flexDirection: 'row', gap: 12, marginTop: 18 },
+  modalFooter: { flexDirection: 'row', gap: 12, marginTop: 20 },
   cancelBtn: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: 12,
-    backgroundColor: theme.colors.surfaceHighlight,
+    backgroundColor: theme.colors.surfaceMuted,
     borderRadius: theme.radius.md,
   },
   cancelBtnText: { ...theme.typography.caption, color: theme.colors.textSecondary, fontWeight: '600' },
@@ -351,7 +392,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: 8,
     paddingVertical: 12,
-    backgroundColor: theme.colors.purple,
+    backgroundColor: theme.colors.signature,
     borderRadius: theme.radius.md,
   },
   submitBtnText: { ...theme.typography.caption, color: '#ffffff', fontWeight: '700' },

@@ -1,12 +1,21 @@
 import React from 'react';
 import { View, Text, TouchableOpacity, StyleSheet } from 'react-native';
 import { ActionCardPayload, ActionCardType } from '@domate/types';
-import { CheckCircle2, Calendar, AlertCircle, ArrowRight, Play, RotateCw, AlertTriangle } from 'lucide-react-native';
+import {
+  CheckCircle2,
+  Calendar,
+  AlertCircle,
+  Play,
+  RotateCw,
+  AlertTriangle,
+  Clock,
+  Sparkles,
+} from 'lucide-react-native';
 import { theme } from '../theme';
 
 interface ActionCardRendererProps {
   actionCard: ActionCardPayload;
-  onActionClick: (action: string) => void;
+  onActionClick: (action: string, payload?: Record<string, unknown>) => void;
 }
 
 export const ActionCardRenderer: React.FC<ActionCardRendererProps> = ({
@@ -19,18 +28,21 @@ export const ActionCardRenderer: React.FC<ActionCardRendererProps> = ({
     switch (type) {
       case ActionCardType.TASK_CREATED:
       case ActionCardType.TASK_UPDATED:
-        return <CheckCircle2 size={16} color={theme.colors.success} />;
+        return <CheckCircle2 size={15} color={theme.colors.success} />;
       case ActionCardType.DAY_PLAN:
       case ActionCardType.CALENDAR_EVENT:
-        return <Calendar size={16} color={theme.colors.accentLight} />;
+        return <Calendar size={15} color={theme.colors.signature} />;
+      case ActionCardType.ALARM_CREATED:
+      case ActionCardType.REMINDER_CREATED:
+        return <Clock size={15} color={theme.colors.signature} />;
       case ActionCardType.BLOCKER_ALERT:
       case ActionCardType.ERROR_ALERT:
-        return <AlertTriangle size={16} color={theme.colors.danger} />;
+        return <AlertTriangle size={15} color={theme.colors.danger} />;
       case ActionCardType.CLARIFICATION_PROMPT:
       case ActionCardType.CONFIRMATION_PROMPT:
-        return <AlertCircle size={16} color={theme.colors.warning} />;
+        return <AlertCircle size={15} color={theme.colors.warning} />;
       default:
-        return <ArrowRight size={16} color={theme.colors.textSecondary} />;
+        return <Sparkles size={15} color={theme.colors.signature} />;
     }
   };
 
@@ -54,7 +66,15 @@ export const ActionCardRenderer: React.FC<ActionCardRendererProps> = ({
             </Text>
           )}
           {cardData.priority && (
-            <Text style={styles.metaText}>Priority: {String(cardData.priority)}</Text>
+            <View style={styles.priorityRow}>
+              <Text style={styles.metaLabel}>Priority:</Text>
+              <View style={styles.priorityPill}>
+                <Text style={styles.priorityText}>{String(cardData.priority)}</Text>
+              </View>
+            </View>
+          )}
+          {cardData.time && (
+            <Text style={styles.metaText}>Scheduled Time: {String(cardData.time)}</Text>
           )}
         </View>
       )}
@@ -62,27 +82,33 @@ export const ActionCardRenderer: React.FC<ActionCardRendererProps> = ({
       {/* Quick Action Buttons */}
       {quickActions && quickActions.length > 0 && (
         <View style={styles.actionsContainer}>
-          {quickActions.map((action, idx) => (
-            <TouchableOpacity
-              key={idx}
-              onPress={() => onActionClick(action.action)}
-              style={[
-                styles.actionButton,
-                idx === 0 && styles.primaryActionButton,
-              ]}
-            >
-              {action.action.includes('start') && <Play size={12} color="#fff" />}
-              {action.action.includes('replan') && <RotateCw size={12} color="#fff" />}
-              <Text
+          {quickActions.map((action, idx) => {
+            const isPrimary = idx === 0;
+            return (
+              <TouchableOpacity
+                key={idx}
+                onPress={() => onActionClick(action.action, action.payload)}
                 style={[
-                  styles.actionButtonText,
-                  idx === 0 && styles.primaryActionButtonText,
+                  styles.actionButton,
+                  isPrimary ? styles.primaryActionButton : styles.secondaryActionButton,
                 ]}
+                activeOpacity={0.75}
               >
-                {action.label}
-              </Text>
-            </TouchableOpacity>
-          ))}
+                {action.action.includes('start') && <Play size={11} color={theme.colors.textInverse} />}
+                {action.action.includes('replan') && (
+                  <RotateCw size={11} color={isPrimary ? theme.colors.textInverse : theme.colors.signature} />
+                )}
+                <Text
+                  style={[
+                    styles.actionButtonText,
+                    isPrimary ? styles.primaryActionButtonText : styles.secondaryActionButtonText,
+                  ]}
+                >
+                  {action.label}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
         </View>
       )}
     </View>
@@ -92,11 +118,12 @@ export const ActionCardRenderer: React.FC<ActionCardRendererProps> = ({
 const styles = StyleSheet.create({
   container: {
     marginTop: 10,
-    backgroundColor: theme.colors.surfaceElevated,
+    backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
     borderRadius: theme.radius.md,
     padding: 12,
+    ...theme.shadows.subtle,
   },
   header: {
     flexDirection: 'row',
@@ -107,24 +134,47 @@ const styles = StyleSheet.create({
     width: 28,
     height: 28,
     borderRadius: theme.radius.sm,
-    backgroundColor: theme.colors.surfaceHighlight,
+    backgroundColor: theme.colors.brandSignatureSurface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   title: {
     ...theme.typography.subtitle,
     color: theme.colors.textPrimary,
+    fontWeight: '600',
     flex: 1,
   },
   body: {
-    marginTop: 6,
-    paddingTop: 6,
+    marginTop: 8,
+    paddingTop: 8,
     borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
+    borderTopColor: theme.colors.borderLight,
   },
   metaText: {
     ...theme.typography.caption,
     color: theme.colors.textSecondary,
+  },
+  priorityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    marginTop: 2,
+  },
+  metaLabel: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+  },
+  priorityPill: {
+    backgroundColor: theme.colors.brandSignatureSurface,
+    paddingHorizontal: 6,
+    paddingVertical: 1,
+    borderRadius: theme.radius.xs,
+  },
+  priorityText: {
+    ...theme.typography.caption,
+    color: theme.colors.signature,
+    fontSize: 10,
+    fontWeight: '700',
   },
   actionsContainer: {
     flexDirection: 'row',
@@ -135,25 +185,30 @@ const styles = StyleSheet.create({
   actionButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    backgroundColor: theme.colors.surfaceHighlight,
-    borderWidth: 1,
-    borderColor: theme.colors.borderLight,
+    gap: 5,
     paddingHorizontal: 12,
     paddingVertical: 6,
     borderRadius: theme.radius.sm,
   },
   primaryActionButton: {
-    backgroundColor: theme.colors.accent,
-    borderColor: theme.colors.accentLight,
+    backgroundColor: theme.colors.signature,
+  },
+  secondaryActionButton: {
+    backgroundColor: theme.colors.brandSignatureSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSignature,
   },
   actionButtonText: {
     ...theme.typography.caption,
-    color: theme.colors.textSecondary,
+    fontSize: 12,
     fontWeight: '600',
   },
   primaryActionButtonText: {
-    color: '#ffffff',
+    color: theme.colors.textInverse,
     fontWeight: '700',
+  },
+  secondaryActionButtonText: {
+    color: theme.colors.signature,
+    fontWeight: '600',
   },
 });

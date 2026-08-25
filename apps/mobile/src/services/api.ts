@@ -2,9 +2,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ApiResponse, ApiErrorResponse } from '@domate/contracts';
 import { Platform } from 'react-native';
 
+declare const process: { env: Record<string, string | undefined> };
+
 const DEFAULT_LAN_IP = '10.22.157.159';
 
 export const getApiBaseUrl = (): string => {
+  if (process.env.EXPO_PUBLIC_API_URL) {
+    return process.env.EXPO_PUBLIC_API_URL;
+  }
   if (Platform.OS === 'web' && typeof window !== 'undefined') {
     return `http://${window.location.hostname}:4000/api/v1`;
   }
@@ -86,6 +91,7 @@ class MobileApiClient {
 
   async delete<T>(path: string): Promise<T> {
     const headers = await this.getHeaders();
+    delete headers['Content-Type'];
     const res = await this.fetchWithTimeout(`${getApiBaseUrl()}${path}`, {
       method: 'DELETE',
       headers,

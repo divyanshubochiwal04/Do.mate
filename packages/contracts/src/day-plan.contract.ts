@@ -42,7 +42,11 @@ export const updateDayPlanItemSchema = z.object({
 export type UpdateDayPlanItemDto = z.infer<typeof updateDayPlanItemSchema>;
 
 export const replanDaySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be formatted as YYYY-MM-DD'),
+  date: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, 'Date must be formatted as YYYY-MM-DD')
+    .optional()
+    .default(() => new Date().toISOString().split('T')[0]!),
   reason: z.string().min(1, 'Reason for replanning is required'),
 });
 

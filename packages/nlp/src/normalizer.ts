@@ -6,6 +6,7 @@ const HINDI_ROMAN_MAP: Record<string, string> = {
   // Verbs / Actions
   banao: 'create',
   banado: 'create',
+  bana: 'create',
   karo: 'do',
   kar: 'do',
   khatam: 'complete',
@@ -13,7 +14,9 @@ const HINDI_ROMAN_MAP: Record<string, string> = {
   poora: 'complete',
   hatao: 'delete',
   mitao: 'delete',
+  hata: 'delete',
   badlo: 'update',
+  badal: 'update',
   chalu: 'start',
   shuru: 'start',
   rok: 'pause',
@@ -35,7 +38,6 @@ const HINDI_ROMAN_MAP: Record<string, string> = {
   raat: 'night',
   hafta: 'week',
   mahina: 'month',
-  baje: "o'clock",
 
   // Priorities
   zaruri: 'urgent',
@@ -45,7 +47,6 @@ const HINDI_ROMAN_MAP: Record<string, string> = {
   // Domains / Concepts
   kaam: 'task',
   karya: 'task',
-  yaad: 'remind',
   ghanti: 'alarm',
   yojana: 'plan',
 };
@@ -55,11 +56,27 @@ export function normalizeText(input: string): string {
 
   let text = input.toLowerCase().trim();
 
-  // Multi-word phrase replacements
+  // Multi-word phrase replacements for actions
   text = text.replace(/yaad\s+dila\s+dena/g, 'remind me');
   text = text.replace(/yaad\s+dilana/g, 'remind');
-  text = text.replace(/karna\s+hai/g, 'task');
-  text = text.replace(/karni\s+hai/g, 'task');
+  text = text.replace(/yaad\s+dilao/g, 'remind');
+  text = text.replace(/yaad\s+rakhna/g, 'remind');
+
+  // Normalizing completion verbs
+  text = text.replace(/complete\s+kar\s+(do|dijiye|karo)/g, 'complete task');
+  text = text.replace(/(khatam|pura|poora)\s+kar\s+(do|dijiye|karo)/g, 'complete task');
+
+  // Normalizing update & priority verbs
+  text = text.replace(/priority\s+(high|low|urgent|medium|critical)\s+kar\s+(do|dijiye|karo)/g, 'set priority $1');
+  text = text.replace(/shift\s+kar\s+(do|dijiye|karo)/g, 'reschedule task');
+  text = text.replace(/postpone\s+kar\s+(do|dijiye|karo)/g, 'reschedule task');
+  text = text.replace(/reschedule\s+kar\s+(do|dijiye|karo)/g, 'reschedule task');
+  text = text.replace(/(time|date)\s+change\s+kar\s+(do|dijiye|karo)/g, 'reschedule task');
+  text = text.replace(/(ko\s+)?complete\s+mark\s+kar\s+(do|dijiye|karo)/g, 'complete task');
+
+  // Normalizing alarm triggers
+  text = text.replace(/alarm\s+laga\s+(do|dena|karo)/g, 'set alarm');
+  text = text.replace(/alarm\s+lagana/g, 'set alarm');
 
   // Replace common punctuation with spaces, keeping dashes and colons for time
   text = text.replace(/[,!?;"]/g, ' ');

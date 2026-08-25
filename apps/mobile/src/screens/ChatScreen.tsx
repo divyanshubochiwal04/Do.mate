@@ -16,7 +16,7 @@ import { Send, Bot, Sparkles, AlertCircle, LogOut } from 'lucide-react-native';
 import { ActionCardRenderer } from '../components/ActionCardRenderer';
 import { mobileApi } from '../services/api';
 import { useAuthStore } from '../store/auth.store';
-import { ChatMessage, MessageSender } from '@domate/types';
+import { ChatMessage, MessageSender, TaskStatus } from '@domate/types';
 
 export const ChatScreen: React.FC = () => {
   const [input, setInput] = useState('');
@@ -106,6 +106,42 @@ export const ChatScreen: React.FC = () => {
     if (!text || sendMutation.isPending) return;
     setInput('');
     sendMutation.mutate(text);
+  };
+
+  const [isExecutingAction, setIsExecutingAction] = useState(false);
+
+  const handleStructuredAction = async (action: string, payload?: Record<string, unknown>) => {
+    if (isExecutingAction) return;
+    setIsExecutingAction(true);
+    try {
+      if (action === 'complete_task' && payload?.taskId) {
+        await mobileApi.patch(`/tasks/${payload.taskId}`, { status: TaskStatus.COMPLETED });
+        queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
+        queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
+        return;
+      }
+      if (action === 'start_task' && payload?.taskId) {
+        await mobileApi.patch(`/tasks/${payload.taskId}`, { status: TaskStatus.IN_PROGRESS });
+        queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
+        queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
+        return;
+      }
+      if (action === 'replan_day') {
+        await mobileApi.post('/day-plans/replan', {
+          date: new Date().toISOString().split('T')[0],
+          reason: 'Replan requested from chat action',
+        });
+        queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
+        queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
+        return;
+      }
+      // Fallback: send text prompt
+      handleSend(action.replace(/_/g, ' '));
+    } catch (err: any) {
+      setErrorMessage(err.message || 'Action execution failed.');
+    } finally {
+      setIsExecutingAction(false);
+    }
   };
 
   const quickPrompts = [
@@ -228,7 +264,7 @@ export const ChatScreen: React.FC = () => {
                   {item.actionCard && (
                     <ActionCardRenderer
                       actionCard={item.actionCard as any}
-                      onActionClick={(action) => handleSend(action.replace('_', ' '))}
+                      onActionClick={(action, payload) => handleStructuredAction(action, payload)}
                     />
                   )}
                 </View>

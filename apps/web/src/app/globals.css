@@ -4,33 +4,40 @@
 
 @layer base {
   :root {
-    --background: 222 47% 11%;
-    --foreground: 210 40% 98%;
+    /* Brand Core Palette */
+    --brand-bg: #FBEFEF;
+    --brand-surface: #FFE2E2;
+    --brand-accent-soft: #F5CBCB;
+    --brand-signature: #C5B3D3;
 
-    --card: 222 47% 13%;
-    --card-foreground: 210 40% 98%;
+    /* Semantic High-Contrast Tokens */
+    --background: 0 40% 97%; /* #FAF4F4 */
+    --foreground: 24 10% 11%; /* #1C1917 */
 
-    --popover: 222 47% 13%;
-    --popover-foreground: 210 40% 98%;
+    --card: 0 0% 100%; /* #FFFFFF */
+    --card-foreground: 24 10% 11%; /* #1C1917 */
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 24 10% 11%;
 
-    --secondary: 217 32% 17%;
-    --secondary-foreground: 210 40% 98%;
+    --primary: 269 31% 44%; /* #6E4D94 Signature */
+    --primary-foreground: 0 0% 100%;
 
-    --muted: 217 32% 17%;
-    --muted-foreground: 215 20% 65%;
+    --secondary: 270 25% 95%; /* #F4EFF8 */
+    --secondary-foreground: 269 35% 33%; /* #513670 */
 
-    --accent: 217 32% 20%;
-    --accent-foreground: 210 40% 98%;
+    --muted: 0 20% 95%; /* #F6ECEC */
+    --muted-foreground: 24 5% 50%; /* #78716C */
 
-    --destructive: 0 62% 30%;
-    --destructive-foreground: 210 40% 98%;
+    --accent: 0 60% 88%; /* #F5CBCB Soft Accent */
+    --accent-foreground: 345 30% 25%;
 
-    --border: 217 32% 20%;
-    --input: 217 32% 20%;
-    --ring: 224 76% 48%;
+    --destructive: 0 72% 51%; /* #DC2626 */
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 25% 90%; /* #EEDCDC */
+    --input: 0 25% 90%;
+    --ring: 269 31% 44%;
 
     --radius: 0.75rem;
   }
@@ -55,17 +62,22 @@
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: hsl(var(--muted));
+  background: #EEDCDC;
   border-radius: 9999px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--accent));
+  background: #C5B3D3;
 }
 
-/* Glassmorphism utility */
-.glass-panel {
-  background: rgba(26, 34, 52, 0.75);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.08);
+/* Glass & elevated panel utilities */
+.brand-panel {
+  background: #FFFFFF;
+  border: 1px solid #EEDCDC;
+  box-shadow: 0 2px 8px rgba(28, 25, 23, 0.04);
+}
+
+.brand-badge {
+  background: #F4EFF8;
+  border: 1px solid #D8CCE3;
+  color: #513670;
 }

@@ -18,7 +18,7 @@ import {
   Pause,
   Clock,
   Plus,
-  Flame,
+  Sparkles,
 } from 'lucide-react-native';
 import { mobileApi } from '../services/api';
 import { DayPlan, DayPlanItemStatus, Task } from '@domate/types';
@@ -42,7 +42,11 @@ export const TodayScreen: React.FC = () => {
   });
 
   const replanMutation = useMutation({
-    mutationFn: () => mobileApi.post('/day-plans/replan', { reason: 'Mobile user replan' }),
+    mutationFn: () =>
+      mobileApi.post('/day-plans/replan', {
+        date: new Date().toISOString().split('T')[0],
+        reason: 'Mobile user replan',
+      }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
       queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
@@ -51,7 +55,7 @@ export const TodayScreen: React.FC = () => {
 
   const updateItemMutation = useMutation({
     mutationFn: ({ itemId, status }: { itemId: string; status: DayPlanItemStatus }) =>
-      mobileApi.patch(`/day-plans/today/items/${itemId}`, { status }),
+      mobileApi.patch(`/day-plans/items/${itemId}`, { status }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
       queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
@@ -59,25 +63,15 @@ export const TodayScreen: React.FC = () => {
   });
 
   const addTaskMutation = useMutation({
-    mutationFn: (task: Task) => {
-      const currentItems = plan?.items || [];
-      const newItems = [
-        ...currentItems.map((it, idx) => ({
-          taskId: it.taskId,
-          order: idx,
-          estimatedMinutes: it.estimatedMinutes || 30,
-        })),
-        {
-          taskId: task.id,
-          order: currentItems.length,
-          estimatedMinutes: task.estimatedDurationMinutes || 30,
-        },
-      ];
-      return mobileApi.post('/day-plans/replan', { reason: `Added task ${task.title}`, items: newItems });
-    },
+    mutationFn: (task: Task) =>
+      mobileApi.post('/day-plans/items', {
+        taskId: task.id,
+        estimatedMinutes: task.estimatedDurationMinutes || 30,
+      }),
     onSuccess: () => {
       setIsAddModalOpen(false);
       queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
     },
   });
 
@@ -93,48 +87,54 @@ export const TodayScreen: React.FC = () => {
           <View style={styles.headerTop}>
             <View>
               <View style={styles.dateRow}>
-                <Calendar size={15} color={theme.colors.accentLight} />
+                <Calendar size={14} color={theme.colors.signature} />
                 <Text style={styles.dateText}>
                   {new Date().toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}
                 </Text>
               </View>
-              <Text style={styles.title}>Execution Plan</Text>
+              <Text style={styles.title}>Today's Focus</Text>
             </View>
 
             <View style={styles.headerBtns}>
-              <TouchableOpacity onPress={() => setIsAddModalOpen(true)} style={styles.addBtn}>
-                <Plus size={14} color="#fff" />
-                <Text style={styles.addBtnText}>Add</Text>
+              <TouchableOpacity
+                onPress={() => setIsAddModalOpen(true)}
+                style={styles.addBtn}
+                activeOpacity={0.8}
+              >
+                <Plus size={14} color={theme.colors.textInverse} />
+                <Text style={styles.addBtnText}>Add Task</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 onPress={() => replanMutation.mutate()}
                 disabled={replanMutation.isPending}
                 style={styles.replanBtn}
+                activeOpacity={0.8}
               >
-                <RotateCw size={14} color={theme.colors.accentLight} />
+                <RotateCw size={13} color={theme.colors.signature} />
                 <Text style={styles.replanBtnText}>Re-Plan</Text>
               </TouchableOpacity>
             </View>
           </View>
 
-          {/* Stats */}
+          {/* Stats Bar */}
           <View style={styles.stats}>
             <View style={styles.statBox}>
               <Text style={styles.statVal}>{items.length}</Text>
-              <Text style={styles.statLabel}>Tasks</Text>
+              <Text style={styles.statLabel}>Scheduled</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.statBox}>
               <Text style={styles.statVal}>{plan?.totalPlannedMinutes || 0}m</Text>
-              <Text style={styles.statLabel}>Planned</Text>
+              <Text style={styles.statLabel}>Est. Time</Text>
             </View>
             <View style={styles.divider} />
             <View style={styles.statBox}>
               <Text style={[styles.statVal, { color: theme.colors.success }]}>{progress}%</Text>
-              <Text style={styles.statLabel}>Done</Text>
+              <Text style={styles.statLabel}>Completed</Text>
             </View>
           </View>
 
+          {/* Progress Bar */}
           <View style={styles.progressTrack}>
             <View style={[styles.progressFill, { width: `${progress}%` as any }]} />
           </View>
@@ -142,7 +142,7 @@ export const TodayScreen: React.FC = () => {
 
         {isLoading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="small" color={theme.colors.accentLight} />
+            <ActivityIndicator size="small" color={theme.colors.signature} />
             <Text style={styles.loadingText}>Loading day plan...</Text>
           </View>
         ) : (
@@ -153,11 +153,11 @@ export const TodayScreen: React.FC = () => {
             ListEmptyComponent={
               <View style={styles.center}>
                 <View style={styles.emptyCircle}>
-                  <Flame size={36} color={theme.colors.accentLight} />
+                  <Sparkles size={32} color={theme.colors.signature} />
                 </View>
-                <Text style={styles.emptyTitle}>No Tasks Scheduled</Text>
+                <Text style={styles.emptyTitle}>No Tasks Scheduled Today</Text>
                 <Text style={styles.emptySub}>
-                  Tap "Re-Plan" to auto-generate from backlog, or tap "+ Add" to pick tasks.
+                  Tap "Re-Plan" to intelligently schedule tasks from your backlog, or tap "+ Add Task" to select.
                 </Text>
               </View>
             }
@@ -168,10 +168,19 @@ export const TodayScreen: React.FC = () => {
               const isBlocked = task?.isBlocked;
 
               return (
-                <View style={[styles.card, isDone && styles.cardDone, isActive && styles.cardActive, isBlocked && { borderColor: theme.colors.dangerBorder }]}>
+                <View
+                  style={[
+                    styles.card,
+                    isDone && styles.cardDone,
+                    isActive && styles.cardActive,
+                    isBlocked && styles.cardBlocked,
+                  ]}
+                >
                   <View style={styles.cardLeft}>
-                    <View style={styles.badge}>
-                      <Text style={styles.badgeText}>#{index + 1}</Text>
+                    <View style={[styles.badge, isActive && styles.badgeActive, isDone && styles.badgeDone]}>
+                      <Text style={[styles.badgeText, isActive && styles.badgeTextActive]}>
+                        #{index + 1}
+                      </Text>
                     </View>
                     <View style={{ flex: 1 }}>
                       <Text style={[styles.taskTitle, isDone && styles.taskDone]} numberOfLines={1}>
@@ -180,10 +189,15 @@ export const TodayScreen: React.FC = () => {
                       <View style={styles.timeRow}>
                         <Clock size={11} color={theme.colors.textMuted} />
                         <Text style={styles.timeText}>{item.estimatedMinutes || 30} mins</Text>
+                        {isActive && (
+                          <View style={styles.inProgressPill}>
+                            <Text style={styles.inProgressText}>IN PROGRESS</Text>
+                          </View>
+                        )}
                         {isBlocked && (
-                          <Text style={{ color: theme.colors.danger, fontSize: 10, fontWeight: '700', marginLeft: 4 }}>
-                            BLOCKED
-                          </Text>
+                          <View style={styles.blockedPill}>
+                            <Text style={styles.blockedText}>BLOCKED</Text>
+                          </View>
                         )}
                       </View>
                     </View>
@@ -198,9 +212,15 @@ export const TodayScreen: React.FC = () => {
                             status: isActive ? DayPlanItemStatus.SCHEDULED : DayPlanItemStatus.IN_PROGRESS,
                           })
                         }
+                        disabled={updateItemMutation.isPending}
                         style={[styles.actionBtn, isActive && styles.actionBtnActive]}
+                        activeOpacity={0.7}
                       >
-                        {isActive ? <Pause size={14} color="#fff" /> : <Play size={14} color={theme.colors.accentLight} />}
+                        {isActive ? (
+                          <Pause size={14} color={theme.colors.textInverse} />
+                        ) : (
+                          <Play size={14} color={theme.colors.signature} />
+                        )}
                       </TouchableOpacity>
                     )}
                     <TouchableOpacity
@@ -210,12 +230,15 @@ export const TodayScreen: React.FC = () => {
                           status: isDone ? DayPlanItemStatus.SCHEDULED : DayPlanItemStatus.COMPLETED,
                         })
                       }
+                      disabled={updateItemMutation.isPending}
                       style={[styles.actionBtn, isDone && { backgroundColor: 'transparent' }]}
+                      activeOpacity={0.7}
                     >
-                      {isDone
-                        ? <CheckCircle2 size={16} color={theme.colors.success} />
-                        : <Circle size={16} color={theme.colors.textMuted} />
-                      }
+                      {isDone ? (
+                        <CheckCircle2 size={18} color={theme.colors.success} />
+                      ) : (
+                        <Circle size={18} color={theme.colors.borderStrong} />
+                      )}
                     </TouchableOpacity>
                   </View>
                 </View>
@@ -238,40 +261,143 @@ export const TodayScreen: React.FC = () => {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: theme.colors.bg },
   container: { flex: 1, backgroundColor: theme.colors.bg },
-  header: { padding: 16, backgroundColor: theme.colors.surface, borderBottomWidth: 1, borderBottomColor: theme.colors.border },
+  header: {
+    padding: 16,
+    backgroundColor: theme.colors.surface,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
+    ...theme.shadows.subtle,
+  },
   headerTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   dateRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
-  dateText: { ...theme.typography.caption, color: theme.colors.accentLight, fontWeight: '700' },
+  dateText: { ...theme.typography.caption, color: theme.colors.signature, fontWeight: '700' },
   title: { ...theme.typography.title, color: theme.colors.textPrimary, marginTop: 2 },
   headerBtns: { flexDirection: 'row', gap: 8 },
-  addBtn: { flexDirection: 'row', alignItems: 'center', gap: 4, backgroundColor: theme.colors.accent, paddingHorizontal: 10, paddingVertical: 6, borderRadius: theme.radius.sm },
-  addBtnText: { ...theme.typography.caption, color: '#fff', fontWeight: '700' },
-  replanBtn: { flexDirection: 'row', alignItems: 'center', gap: 5, backgroundColor: theme.colors.accentGlow, borderWidth: 1, borderColor: theme.colors.accentLight, paddingHorizontal: 10, paddingVertical: 6, borderRadius: theme.radius.sm },
-  replanBtnText: { ...theme.typography.caption, color: theme.colors.accentLight, fontWeight: '700' },
-  stats: { flexDirection: 'row', backgroundColor: theme.colors.surfaceElevated, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: 12, marginTop: 14 },
+  addBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.signature,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.sm,
+  },
+  addBtnText: { ...theme.typography.caption, color: theme.colors.textInverse, fontWeight: '700' },
+  replanBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    backgroundColor: theme.colors.brandSignatureSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.borderSignature,
+    paddingHorizontal: 12,
+    paddingVertical: 7,
+    borderRadius: theme.radius.sm,
+  },
+  replanBtnText: { ...theme.typography.caption, color: theme.colors.signature, fontWeight: '700' },
+  stats: {
+    flexDirection: 'row',
+    backgroundColor: theme.colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: theme.colors.borderLight,
+    borderRadius: theme.radius.md,
+    padding: 12,
+    marginTop: 14,
+  },
   statBox: { flex: 1, alignItems: 'center' },
-  statVal: { ...theme.typography.subtitle, color: theme.colors.textPrimary },
-  statLabel: { ...theme.typography.caption, color: theme.colors.textMuted, marginTop: 2 },
+  statVal: { ...theme.typography.subtitle, color: theme.colors.textPrimary, fontWeight: '700' },
+  statLabel: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 2 },
   divider: { width: 1, backgroundColor: theme.colors.border },
-  progressTrack: { height: 4, backgroundColor: theme.colors.surfaceHighlight, borderRadius: 2, marginTop: 12, overflow: 'hidden' },
-  progressFill: { height: '100%', backgroundColor: theme.colors.success },
+  progressTrack: {
+    height: 5,
+    backgroundColor: theme.colors.borderLight,
+    borderRadius: 3,
+    marginTop: 12,
+    overflow: 'hidden',
+  },
+  progressFill: { height: '100%', backgroundColor: theme.colors.success, borderRadius: 3 },
   list: { padding: 16 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 },
   loadingText: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 8 },
-  emptyCircle: { width: 64, height: 64, borderRadius: 20, backgroundColor: theme.colors.accentGlow, alignItems: 'center', justifyContent: 'center', marginBottom: 12 },
+  emptyCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: theme.radius.lg,
+    backgroundColor: theme.colors.brandSignatureSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 12,
+  },
   emptyTitle: { ...theme.typography.title, color: theme.colors.textPrimary },
-  emptySub: { ...theme.typography.caption, color: theme.colors.textSecondary, textAlign: 'center', marginTop: 4, maxWidth: 260 },
-  card: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', backgroundColor: theme.colors.surface, borderWidth: 1, borderColor: theme.colors.border, borderRadius: theme.radius.md, padding: 14, marginBottom: 10 },
-  cardDone: { opacity: 0.6, backgroundColor: theme.colors.bg },
-  cardActive: { borderColor: theme.colors.accentLight },
+  emptySub: {
+    ...theme.typography.caption,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    marginTop: 6,
+    maxWidth: 280,
+    lineHeight: 18,
+  },
+  card: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
+    borderRadius: theme.radius.md,
+    padding: 14,
+    marginBottom: 10,
+    ...theme.shadows.subtle,
+  },
+  cardDone: {
+    opacity: 0.65,
+    backgroundColor: theme.colors.surfaceMuted,
+    borderColor: theme.colors.borderLight,
+  },
+  cardActive: {
+    borderColor: theme.colors.signature,
+    backgroundColor: '#FCFAFF',
+  },
+  cardBlocked: {
+    borderColor: theme.colors.dangerBorder,
+    backgroundColor: theme.colors.dangerSurface,
+  },
   cardLeft: { flexDirection: 'row', alignItems: 'center', gap: 12, flex: 1 },
-  badge: { width: 30, height: 30, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceHighlight, alignItems: 'center', justifyContent: 'center' },
-  badgeText: { ...theme.typography.mono, color: theme.colors.accentLight },
-  taskTitle: { ...theme.typography.subtitle, color: theme.colors.textPrimary },
+  badge: {
+    width: 32,
+    height: 32,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.brandSignatureSurface,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  badgeActive: { backgroundColor: theme.colors.signature },
+  badgeDone: { backgroundColor: theme.colors.borderLight },
+  badgeText: { ...theme.typography.mono, color: theme.colors.signature, fontSize: 11 },
+  badgeTextActive: { color: theme.colors.textInverse },
+  taskTitle: { ...theme.typography.subtitle, color: theme.colors.textPrimary, fontWeight: '600' },
   taskDone: { textDecorationLine: 'line-through', color: theme.colors.textMuted },
-  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 4, marginTop: 4 },
-  timeText: { ...theme.typography.caption, color: theme.colors.textMuted },
+  timeRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 4 },
+  timeText: { ...theme.typography.caption, color: theme.colors.textSecondary },
+  inProgressPill: {
+    backgroundColor: theme.colors.brandSignatureSurface,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: theme.radius.xs,
+  },
+  inProgressText: { ...theme.typography.caption, color: theme.colors.signature, fontSize: 9, fontWeight: '700' },
+  blockedPill: {
+    backgroundColor: theme.colors.dangerSurface,
+    paddingHorizontal: 6,
+    paddingVertical: 2,
+    borderRadius: theme.radius.xs,
+  },
+  blockedText: { ...theme.typography.caption, color: theme.colors.danger, fontSize: 9, fontWeight: '700' },
   cardActions: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  actionBtn: { padding: 8, borderRadius: theme.radius.sm, backgroundColor: theme.colors.surfaceHighlight },
-  actionBtnActive: { backgroundColor: theme.colors.accent },
+  actionBtn: {
+    padding: 8,
+    borderRadius: theme.radius.sm,
+    backgroundColor: theme.colors.brandSignatureSurface,
+  },
+  actionBtnActive: { backgroundColor: theme.colors.signature },
 });
