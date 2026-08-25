@@ -122,16 +122,16 @@ const INTENT_RULES: IntentRule[] = [
   {
     intent: CoreIntent.REPLAN_DAY,
     patterns: [
-      /(re-?plan|adjust|recalculate) (my day|today|the plan|schedule|day|kal|aaj)/i,
+      /(re-?plan|adjust|recalculate) (my day|today|the plan|schedule|day|kal|aaj)(?!.*remaining)/i,
       /(plan|schedule) (re-?plan|adjust|recalculate|karo|kar do)/i,
       /kal ka plan replan/i,
       /aaj ka plan replan/i,
-      /\bre-?plan\b/i,
-      /replan my day/i,
+      /\bre-?plan\b(?!.*remaining)/i,
+      /replan my day(?!.*remaining)/i,
       /plan adjust karo/i,
     ],
     keywords: ['replan my day', 'replan day', 'recalculate plan', 'adjust day', 're-plan', 'replan', 'plan replan'],
-    weight: 0.92,
+    weight: 0.91,
   },
 
   // 8. CREATE_ALARM
@@ -163,7 +163,65 @@ const INTENT_RULES: IntentRule[] = [
     weight: 0.90,
   },
 
-  // 10. GET_REPORT
+  // 10. GET_INTELLIGENCE_INSIGHTS / GET_WORKLOAD_STATUS
+  {
+    intent: CoreIntent.GET_WORKLOAD_STATUS,
+    patterns: [
+      /(workload|load|schedule health|capacity) (kaisa hai|check|status|batao|dikhao)/i,
+      /(mera|aaj ka) (workload|load) (kaisa hai|batao|kya hai)/i,
+      /(am i|are we) (overloaded|busy) (today)?/i,
+      /workload (status|analysis|report)/i,
+      /how is my (workload|schedule|day capacity)/i,
+    ],
+    keywords: ['workload kaisa hai', 'aaj ka workload', 'am i overloaded', 'workload check', 'schedule health', 'overloaded today'],
+    weight: 0.89,
+  },
+  {
+    intent: CoreIntent.GET_INTELLIGENCE_INSIGHTS,
+    patterns: [
+      /(intelligence|insights|recommendations|analysis) (dikhao|batao|show|get)/i,
+      /(what should i do about my (pending|overdue)? tasks?|mere pending tasks ka kya karna chahiye)/i,
+      /(is week meri productivity|weekly intelligence|weekly insights)/i,
+      /(should i replan my day|kya mujhe plan replan karna chahiye|should i replan)/i,
+      /today('s)? intelligence/i,
+    ],
+    keywords: ['intelligence', 'today intelligence', 'weekly intelligence', 'weekly insights', 'pending tasks ka kya karna', 'should i replan'],
+    weight: 0.89,
+  },
+
+  // 11. ADAPTIVE PLANNING & EXECUTION INTENTS
+  {
+    intent: CoreIntent.GET_NEXT_BEST_ACTION,
+    patterns: [
+      /(what should i (work on|do) next|ab mujhe kya karna chahiye|which task should i do first)/i,
+      /(next (task|kaam|action) kya hai|kya karu ab|what to do next|next best action)/i,
+      /(kaunsa task pehle karu|first priority task)/i,
+      /what should i work on/i,
+    ],
+    keywords: ['what should i do next', 'what should i work on next', 'what should i work on', 'ab mujhe kya karna chahiye', 'which task should i do first', 'next task kya hai', 'next best action', 'kya karu ab'],
+    weight: 0.95,
+  },
+  {
+    intent: CoreIntent.REPLAN_REMAINING_DAY,
+    patterns: [
+      /re-?plan (my )?remaining (day|work|time)/i,
+      /(mera din recover kaise hoga|recover (my )?day|how to recover my day)/i,
+      /re-?plan remaining/i,
+    ],
+    keywords: ['replan my remaining day', 'replan remaining day', 'mera din recover kaise hoga', 'recover my day', 'how to recover my day', 'replan remaining'],
+    weight: 0.95,
+  },
+  {
+    intent: CoreIntent.GET_RECOVERY_PLAN,
+    patterns: [
+      /(kal ke liye pending tasks? plan karo|plan carryover for tomorrow|carryover plan)/i,
+      /(carry over tasks|tomorrow carryover)/i,
+    ],
+    keywords: ['kal ke liye pending tasks plan karo', 'plan carryover for tomorrow', 'carryover plan', 'carry over tasks'],
+    weight: 0.94,
+  },
+
+  // 12. GET_REPORT
   {
     intent: CoreIntent.GET_REPORT,
     patterns: [

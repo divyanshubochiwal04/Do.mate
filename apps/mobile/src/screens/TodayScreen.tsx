@@ -19,9 +19,17 @@ import {
   Clock,
   Plus,
   Sparkles,
+  Zap,
 } from 'lucide-react-native';
 import { mobileApi } from '../services/api';
-import { DayPlan, DayPlanItemStatus, Task } from '@domate/types';
+import {
+  DayPlan,
+  DayPlanItemStatus,
+  Task,
+  DailyIntelligenceResponse,
+  DayPlanHealthStatus,
+  TodayAssessmentResponse,
+} from '@domate/types';
 import { PaginatedResult } from '@domate/utils';
 import { theme } from '../theme';
 import { AddTaskTodayModal } from '../components/AddTaskTodayModal';
@@ -35,10 +43,31 @@ export const TodayScreen: React.FC = () => {
     queryFn: () => mobileApi.get<DayPlan>('/day-plans/today'),
   });
 
+  const { data: intelligence } = useQuery<DailyIntelligenceResponse>({
+    queryKey: ['mobile-daily-intelligence'],
+    queryFn: () => mobileApi.get<DailyIntelligenceResponse>('/intelligence/daily'),
+  });
+
+  const { data: adaptiveAssessment } = useQuery<TodayAssessmentResponse>({
+    queryKey: ['mobile-adaptive-today'],
+    queryFn: () => mobileApi.get<TodayAssessmentResponse>('/adaptive-planning/today'),
+  });
+
   const { data: backlogTasks } = useQuery<PaginatedResult<Task>>({
     queryKey: ['mobile-backlog-tasks'],
     queryFn: () => mobileApi.get<PaginatedResult<Task>>('/tasks', { status: 'TODO', limit: 50 }),
     enabled: isAddModalOpen,
+  });
+
+  const applyProposalMutation = useMutation({
+    mutationFn: (proposalId: string) =>
+      mobileApi.post('/adaptive-planning/apply', { proposalId }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['mobile-today'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-tasks'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-adaptive-today'] });
+      queryClient.invalidateQueries({ queryKey: ['mobile-daily-intelligence'] });
+    },
   });
 
   const replanMutation = useMutation({
@@ -150,6 +179,121 @@ export const TodayScreen: React.FC = () => {
             data={items}
             keyExtractor={(item) => item.id}
             contentContainerStyle={styles.list}
+            ListHeaderComponent={
+              <View>
+                {/* 1. Next Best Action Card */}
+                {adaptiveAssessment?.nextBestAction?.task && (
+                  <View style={styles.nextActionCard}>
+                    <View style={styles.nextActionHeader}>
+                      <View style={styles.nextActionTitleRow}>
+                        <Zap size={14} color={theme.colors.signature} />
+                        <Text style={styles.nextActionTag}>NEXT BEST ACTION</Text>
+                      </View>
+                      <View style={styles.nextActionPill}>
+                        <Text style={styles.nextActionPillText}>
+                          {adaptiveAssessment.nextBestAction.task.priority} • ~{adaptiveAssessment.nextBestAction.estimatedMinutes}m
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.nextTaskTitle}>
+                      {adaptiveAssessment.nextBestAction.task.title}
+                    </Text>
+
+                    <Text style={styles.nextActionRationale}>
+                      {adaptiveAssessment.nextBestAction.rationale}
+                    </Text>
+
+                    <View style={styles.nextActionFooter}>
+                      <TouchableOpacity
+                        style={styles.focusBtn}
+                        activeOpacity={0.8}
+                        onPress={() => {
+                          // Focus mode action hook
+                        }}
+                      >
+                        <Play size={12} color="#FFFFFF" />
+                        <Text style={styles.focusBtnText}>Start Focus</Text>
+                      </TouchableOpacity>
+                    </View>
+                  </View>
+                )}
+
+                {/* 2. Plan Update Available Banner */}
+                {adaptiveAssessment?.proposal &&
+                  adaptiveAssessment.proposal.diff.movedOutTaskIds.length > 0 && (
+                    <View style={styles.planUpdateBanner}>
+                      <View style={styles.planUpdateLeft}>
+                        <Text style={styles.planUpdateTitle}>Plan Update Available</Text>
+                        <Text style={styles.planUpdateSub}>
+                          {adaptiveAssessment.proposal.recoveryStrategy.title} ({adaptiveAssessment.proposal.diff.movedOutTaskIds.length} tasks deferred)
+                        </Text>
+                      </View>
+                      <TouchableOpacity
+                        style={styles.applyBtn}
+                        activeOpacity={0.8}
+                        disabled={applyProposalMutation.isPending}
+                        onPress={() =>
+                          applyProposalMutation.mutate(adaptiveAssessment.proposal!.proposalId)
+                        }
+                      >
+                        <Text style={styles.applyBtnText}>
+                          {applyProposalMutation.isPending ? 'Applying...' : 'Apply Plan'}
+                        </Text>
+                      </TouchableOpacity>
+                    </View>
+                  )}
+
+                {/* 3. Today's Intelligence Card */}
+                {intelligence ? (
+                  <View style={styles.intelCard}>
+                    <View style={styles.intelHeader}>
+                      <View style={styles.intelTitleRow}>
+                        <Sparkles size={14} color={theme.colors.signature} />
+                        <Text style={styles.intelTitle}>Today's Intelligence</Text>
+                      </View>
+                      <View
+                        style={[
+                          styles.healthPill,
+                          intelligence.dayPlanHealth.status === DayPlanHealthStatus.HEALTHY ||
+                          intelligence.dayPlanHealth.status === DayPlanHealthStatus.EXCELLENT
+                            ? styles.healthPillGood
+                            : styles.healthPillWarning,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.healthPillText,
+                            intelligence.dayPlanHealth.status === DayPlanHealthStatus.HEALTHY ||
+                            intelligence.dayPlanHealth.status === DayPlanHealthStatus.EXCELLENT
+                              ? styles.healthTextGood
+                              : styles.healthTextWarning,
+                          ]}
+                        >
+                          {intelligence.dayPlanHealth.status} • {intelligence.dayPlanHealth.score}/100
+                        </Text>
+                      </View>
+                    </View>
+
+                    <Text style={styles.intelSummary}>{intelligence.summary}</Text>
+
+                    {intelligence.recommendations.length > 0 && (
+                      <View style={styles.recContainer}>
+                        {intelligence.recommendations.slice(0, 2).map((rec) => (
+                          <View key={rec.id} style={styles.recItem}>
+                            <View style={styles.recDot} />
+                            <View style={styles.recContent}>
+                              <Text style={styles.recTitle}>{rec.title}</Text>
+                              <Text style={styles.recMsg}>{rec.message}</Text>
+                            </View>
+                          </View>
+                        ))}
+                      </View>
+                    )}
+                  </View>
+                ) : null}
+              </View>
+            }
             ListEmptyComponent={
               <View style={styles.center}>
                 <View style={styles.emptyCircle}>
@@ -400,4 +544,103 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.brandSignatureSurface,
   },
   actionBtnActive: { backgroundColor: theme.colors.signature },
+  intelCard: {
+    backgroundColor: theme.colors.surface,
+    borderWidth: 1,
+    borderColor: theme.colors.brandAccentSoft,
+    borderRadius: theme.radius.md,
+    padding: 14,
+    marginBottom: 14,
+    ...theme.shadows.subtle,
+  },
+  intelHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  intelTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  intelTitle: { ...theme.typography.subtitle, color: theme.colors.textPrimary, fontWeight: '700' },
+  healthPill: {
+    paddingHorizontal: 8,
+    paddingVertical: 3,
+    borderRadius: theme.radius.full,
+    borderWidth: 1,
+  },
+  healthPillGood: {
+    backgroundColor: theme.colors.successSurface,
+    borderColor: theme.colors.successBorder,
+  },
+  healthPillWarning: {
+    backgroundColor: theme.colors.warningSurface,
+    borderColor: theme.colors.warningBorder,
+  },
+  healthPillText: { ...theme.typography.caption, fontSize: 10, fontWeight: '700' },
+  healthTextGood: { color: theme.colors.success },
+  healthTextWarning: { color: theme.colors.warning },
+  intelSummary: { ...theme.typography.body, color: theme.colors.textSecondary, fontSize: 12, lineHeight: 16 },
+  recContainer: { marginTop: 10, gap: 8, paddingTop: 8, borderTopWidth: 1, borderTopColor: theme.colors.borderLight },
+  recItem: { flexDirection: 'row', alignItems: 'flex-start', gap: 8 },
+  recDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: theme.colors.signature, marginTop: 5 },
+  recContent: { flex: 1 },
+  recTitle: { ...theme.typography.caption, color: theme.colors.textPrimary, fontWeight: '700' },
+  recMsg: { ...theme.typography.caption, color: theme.colors.textSecondary, fontSize: 11, marginTop: 1 },
+  nextActionCard: {
+    backgroundColor: '#FFFDF9',
+    borderWidth: 1,
+    borderColor: '#FDE68A',
+    borderRadius: theme.radius.md,
+    padding: 14,
+    marginBottom: 12,
+    ...theme.shadows.subtle,
+  },
+  nextActionHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  nextActionTitleRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  nextActionTag: { ...theme.typography.caption, color: '#D97706', fontSize: 10, fontWeight: '800', letterSpacing: 0.5 },
+  nextActionPill: {
+    backgroundColor: '#FEF3C7',
+    paddingHorizontal: 8,
+    paddingVertical: 2,
+    borderRadius: theme.radius.full,
+  },
+  nextActionPillText: { ...theme.typography.caption, color: '#B45309', fontSize: 10, fontWeight: '700' },
+  nextTaskTitle: { ...theme.typography.subtitle, color: theme.colors.textPrimary, fontWeight: '700', fontSize: 15 },
+  nextActionRationale: { ...theme.typography.caption, color: theme.colors.textSecondary, marginTop: 4, lineHeight: 16 },
+  nextActionFooter: { marginTop: 10, flexDirection: 'row', justifyContent: 'flex-start' },
+  focusBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: theme.colors.signature,
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+  },
+  focusBtnText: { ...theme.typography.caption, color: '#FFFFFF', fontWeight: '700' },
+  planUpdateBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    backgroundColor: theme.colors.brandSurface,
+    borderWidth: 1,
+    borderColor: theme.colors.brandAccentSoft,
+    borderRadius: theme.radius.md,
+    padding: 12,
+    marginBottom: 12,
+  },
+  planUpdateLeft: { flex: 1, marginRight: 8 },
+  planUpdateTitle: { ...theme.typography.caption, color: theme.colors.textPrimary, fontWeight: '700', fontSize: 12 },
+  planUpdateSub: { ...theme.typography.caption, color: theme.colors.textSecondary, fontSize: 10, marginTop: 2 },
+  applyBtn: {
+    backgroundColor: theme.colors.signature,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: theme.radius.sm,
+  },
+  applyBtnText: { ...theme.typography.caption, color: '#FFFFFF', fontWeight: '700', fontSize: 11 },
 });

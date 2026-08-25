@@ -20,6 +20,8 @@ import { NotificationsModule } from './notifications/notifications.module';
 import { ChatModule } from './chat/chat.module';
 import { AdminModule } from './admin/admin.module';
 import { HealthModule } from './health/health.module';
+import { IntelligenceModule } from './intelligence/intelligence.module';
+import { AdaptivePlanningModule } from './adaptive-planning/adaptive-planning.module';
 
 @Module({
   imports: [
@@ -43,6 +45,8 @@ import { HealthModule } from './health/health.module';
     ChatModule,
     AdminModule,
     HealthModule,
+    IntelligenceModule,
+    AdaptivePlanningModule,
   ],
 })
 export class AppModule {}

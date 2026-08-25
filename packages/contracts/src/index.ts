@@ -9,3 +9,5 @@ export * from './day-plan.contract.js';
 export * from './review.contract.js';
 export * from './report.contract.js';
 export * from './chat.contract.js';
+export * from './intelligence.contract.js';
+export * from './adaptive-planning.contract.js';

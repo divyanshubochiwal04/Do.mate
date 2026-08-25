@@ -7,6 +7,8 @@ import { RemindersService } from '../reminders/reminders.service';
 import { AlarmsService } from '../alarms/alarms.service';
 import { ReportsService } from '../reports/reports.service';
 import { TaskCommandResolverService } from './task-command-resolver.service';
+import { IntelligenceService } from '../intelligence/intelligence.service';
+import { AdaptivePlanningService } from '../adaptive-planning/adaptive-planning.service';
 import { defaultNlpEngine } from '@domate/nlp';
 import {
   CoreIntent,
@@ -18,9 +20,11 @@ import {
   ReminderPriority,
   ReportTimeframe,
   DependencyType,
+  Recommendation,
 } from '@domate/types';
 import { SendChatMessageDto, CreateConversationDto } from '@domate/contracts';
 
+// Chat service handling conversational NLP command dispatch
 @Injectable()
 export class ChatService {
   private readonly logger = new Logger(ChatService.name);
@@ -33,7 +37,9 @@ export class ChatService {
     private readonly remindersService: RemindersService,
     private readonly alarmsService: AlarmsService,
     private readonly reportsService: ReportsService,
-    private readonly taskResolver: TaskCommandResolverService
+    private readonly taskResolver: TaskCommandResolverService,
+    private readonly intelligenceService: IntelligenceService,
+    private readonly adaptivePlanningService: AdaptivePlanningService
   ) {}
 
   async createConversation(userId: string, dto: CreateConversationDto) {
@@ -507,6 +513,107 @@ export class ChatService {
             type: ActionCardType.TASK_LIST,
             title: 'Your Tasks',
             data: { tasks: tasks.data },
+          },
+        };
+      }
+
+      // 11. Intelligence & Workload Queries
+      case CoreIntent.GET_WORKLOAD_STATUS:
+      case CoreIntent.GET_INTELLIGENCE_INSIGHTS: {
+        const intel = await this.intelligenceService.getDailyIntelligence(userId);
+        const health = intel.dayPlanHealth;
+        const recsText =
+          intel.recommendations.length > 0
+            ? '\n\nKey Recommendations:\n' +
+              intel.recommendations
+                .map((r: Recommendation, i: number) => `${i + 1}. **${r.title}**: ${r.message}`)
+                .join('\n')
+            : '';
+
+        return {
+          responseText: `Plan Health: **${health.status}** (Score: ${health.score}/100).\n${intel.summary}${recsText}`,
+          actionCard: {
+            type: ActionCardType.DAY_PLAN,
+            title: `Intelligence - ${health.status} (${health.score}/100)`,
+            data: intel as any,
+            quickActions: intel.recommendations.slice(0, 2).map((r: Recommendation) => ({
+              label: r.title.slice(0, 24),
+              action: r.type.toLowerCase(),
+              payload: r.suggestedAction?.payload,
+            })),
+          },
+        };
+      }
+
+      // 12. Adaptive Planning & Next Best Action
+      case CoreIntent.GET_NEXT_BEST_ACTION: {
+        const assessment = await this.adaptivePlanningService.getTodayAssessment(userId);
+        const next = assessment.nextBestAction;
+
+        if (!next.task) {
+          return {
+            responseText: 'All scheduled tasks are completed or no tasks are currently ready for execution. You are all caught up!',
+          };
+        }
+
+        return {
+          responseText: `**Next Best Action**: "${next.task.title}" (${next.task.priority} Priority • ~${next.estimatedMinutes}m).\n\n${next.rationale}`,
+          actionCard: {
+            type: ActionCardType.TASK_UPDATED,
+            title: `Next Task: ${next.task.title}`,
+            data: next as any,
+            quickActions: [
+              {
+                label: 'Start Focus',
+                action: 'start_focus',
+                payload: next.actionPayload,
+              },
+            ],
+          },
+        };
+      }
+
+      case CoreIntent.REPLAN_REMAINING_DAY: {
+        const assessment = await this.adaptivePlanningService.getTodayAssessment(userId);
+        const prop = assessment.proposal;
+        const ctx = assessment.context;
+
+        const remainingHrs = Math.floor(ctx.remainingEstimatedMinutes / 60);
+        const remainingMins = ctx.remainingEstimatedMinutes % 60;
+        const capHrs = Math.floor(ctx.availablePlanningCapacityMinutes / 60);
+        const capMins = ctx.availablePlanningCapacityMinutes % 60;
+
+        const summary = `Your remaining workload is ~${remainingHrs}h ${remainingMins}m, but available planning capacity is ~${capHrs}h ${capMins}m.\n\nStrategy: **${prop?.recoveryStrategy.title}**\n${prop?.recoveryStrategy.explanation}`;
+
+        return {
+          responseText: summary,
+          actionCard: {
+            type: ActionCardType.DAY_PLAN,
+            title: `Adaptive Plan Proposal (${prop?.proposedPlan.selectedTaskIds.length} tasks kept)`,
+            data: prop as any,
+            quickActions: prop
+              ? [
+                  {
+                    label: 'Apply Recovery Plan',
+                    action: 'apply_proposal',
+                    payload: { proposalId: prop.proposalId },
+                  },
+                ]
+              : undefined,
+          },
+        };
+      }
+
+      case CoreIntent.GET_RECOVERY_PLAN: {
+        const tomorrowStr = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString().split('T')[0]!;
+        const carryovers = await this.adaptivePlanningService.planCarryover(userId, tomorrowStr);
+
+        return {
+          responseText: `Generated carryover plan for tomorrow (${tomorrowStr}) with ${carryovers.length} unfinished tasks assessed.`,
+          actionCard: {
+            type: ActionCardType.DAY_PLAN,
+            title: 'Tomorrow Carryover Plan',
+            data: { carryovers } as any,
           },
         };
       }

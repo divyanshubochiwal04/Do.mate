@@ -72,6 +72,33 @@ describe('ChatService & Zero-Cost NLP Command Router Tests', () => {
       }),
     };
 
+    const mockIntelligenceService: any = {
+      getDailyIntelligence: vi.fn().mockResolvedValue({
+        date: '2026-08-26',
+        dayPlanHealth: { status: 'HEALTHY', score: 85, reasons: ['Balanced'], metrics: {} },
+        signals: [],
+        recommendations: [],
+        summary: 'Schedule is balanced.',
+      }),
+    };
+
+    const mockAdaptivePlanningService: any = {
+      getTodayAssessment: vi.fn().mockResolvedValue({
+        context: { remainingEstimatedMinutes: 180, availablePlanningCapacityMinutes: 240 },
+        driftSignals: [],
+        nextBestAction: {
+          task: { id: 'task-1', title: 'Design landing page', priority: TaskPriority.HIGH },
+          rationale: 'Top priority task',
+          estimatedMinutes: 45,
+          unblocksCount: 0,
+          score: 80,
+          actionPayload: { action: 'START_FOCUS_ON_TASK', taskId: 'task-1' },
+        },
+        proposal: null,
+      }),
+      planCarryover: vi.fn().mockResolvedValue([]),
+    };
+
     service = new ChatService(
       mockPrisma,
       mockTasksService,
@@ -80,7 +107,9 @@ describe('ChatService & Zero-Cost NLP Command Router Tests', () => {
       mockRemindersService,
       mockAlarmsService,
       mockReportsService,
-      mockTaskResolver
+      mockTaskResolver,
+      mockIntelligenceService,
+      mockAdaptivePlanningService
     );
   });
 

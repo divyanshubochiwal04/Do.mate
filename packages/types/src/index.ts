@@ -13,3 +13,5 @@ export * from './chat.js';
 export * from './nlp.js';
 export * from './audit.js';
 export * from './automation.js';
+export * from './intelligence.js';
+export * from './adaptive-planning.js';

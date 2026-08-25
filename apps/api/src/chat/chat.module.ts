@@ -7,9 +7,19 @@ import { DayPlansModule } from '../day-plans/day-plans.module';
 import { RemindersModule } from '../reminders/reminders.module';
 import { AlarmsModule } from '../alarms/alarms.module';
 import { ReportsModule } from '../reports/reports.module';
+import { IntelligenceModule } from '../intelligence/intelligence.module';
+import { AdaptivePlanningModule } from '../adaptive-planning/adaptive-planning.module';
 
 @Module({
-  imports: [TasksModule, DayPlansModule, RemindersModule, AlarmsModule, ReportsModule],
+  imports: [
+    TasksModule,
+    DayPlansModule,
+    RemindersModule,
+    AlarmsModule,
+    ReportsModule,
+    IntelligenceModule,
+    AdaptivePlanningModule,
+  ],
   controllers: [ChatController],
   providers: [ChatService, TaskCommandResolverService],
   exports: [ChatService],
